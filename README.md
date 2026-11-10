@@ -30,6 +30,7 @@ https://myez-odooapi-production.up.railway.app
 | Push Notifications | FCM v1 |
 | Product Images | Dropbox — shared folder links per SKU |
 | Deal/Profile Images | Firebase Storage |
+| Mini-game | HTML5 canvas in WKWebView — bundled, not hosted |
 | App Shop | Odoo website via WebView |
 | Admin Panel | Single HTML file on Firebase Hosting |
 
@@ -67,6 +68,7 @@ open MyEZ.xcworkspace
 | LeaderboardView | Top customers ranked by weight, personal placement row |
 | GamificationView | Tier progress, distance to next tier, rank badge |
 | DownloadUnitSheet | Fetches Dropbox link per SKU — manual + photo downloads |
+| MiniGameView | Weekend Warrior — bundled HTML5 game, coins convert to EZ Points |
 
 ---
 
@@ -154,6 +156,35 @@ rank_cache/
 | Reading an article | 10 pts |
 | Daily login streak | 5 pts |
 | Tapping a deal | 5 pts |
+| Weekend Warrior mini-game | 1 pt per 10 coins, max 100 pts/day |
+
+---
+
+## Weekend Warrior Mini-game
+
+HTML5 canvas game in `MyEZ/Games/minigame.html`, opened from the floating button
+on the Deals page. Runs in a `WKWebView` loaded from the **app bundle** — it is
+not hosted, so changing the game requires a new App Store submission.
+
+**Award rule**
+
+- 10 coins = 1 EZ Point
+- Capped at 100 EZ Points per day
+- Leftover coins bank and carry indefinitely until they convert — nothing is
+  rounded away
+- The daily cap is the one exception: once a day is maxed out, that day's
+  remaining coins are spent rather than carried
+- Quitting mid-run still banks the coins earned so far
+- Guests earn nothing — a Firebase session is required
+
+Scores are stored per game at `users/{uid}/gameScores/{gameKey}/{autoId}`. EZ
+Points are **derived**, not stored: the ledger replays those rows in play order.
+Awards write `users/{uid}/pointTransactions/game_{gameID}` and increment
+`leaderboards/{yyyy-MM}/{uid}/score`.
+
+Sprites (`ww-*.png`) live beside the HTML. `MyEZ/Games` is a synchronized folder
+group, so files dropped there are bundled automatically — and a missing sprite
+produces an artless game rather than a build error.
 
 ---
 
