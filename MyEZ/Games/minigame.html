@@ -17,7 +17,8 @@
         -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
     }
-    canvas { display: block; }
+    /* Pinned to the viewport so the page can't scroll it out from under taps */
+    canvas { display: block; position: fixed; top: 0; left: 0; }
     #safe-area-probe {
         position: fixed;
         visibility: hidden;
@@ -55,6 +56,12 @@
         slide: '#3F51D9',
         slideDark: '#2E3BB0',
         rail: '#93A8FF',
+        slideGreen: '#2FA84F',
+        slideGreenLight: '#6FD16F',
+        stone: '#C3C8CF',
+        stoneDark: '#8A919B',
+        foam: '#F8FAFC',
+        palmTrunk: '#7A4A2A',
         water: '#BFE6FF',
         skin: '#F6C9A0',
         shirt: '#ED1C24',
@@ -70,26 +77,58 @@
     // PLACEHOLDER: weapon unlocks aren't built yet; this only drives the progress bar.
     const NEXT_WEAPON = { name: 'Shotgun', cost: 200 }; // coins
 
-    // Every 10 game points earn 1 EZ Point in the app (awarded by MiniGameViewModel).
-    // Keep in sync with MiniGameViewModel.gamePointsPerEZPoint.
-    const GAME_POINTS_PER_EZ_POINT = 10;
-    // Only the part of a score above the month's best earns, so a level's EZ Points for the month add
-    // up to floor(best / 10). Keep in sync with MiniGameViewModel.ezPoints(for:previousBest:).
-    function ezPointsFor(score, previousBest) {
-        return Math.max(0, Math.floor(score / GAME_POINTS_PER_EZ_POINT) - Math.floor(previousBest / GAME_POINTS_PER_EZ_POINT));
+    // Every 15 coins earn 1 EZ Point in the app (awarded by MiniGameViewModel). A game's score
+    // is its coins, 1:1. Keep in sync with MiniGameViewModel.coinsPerEZPoint.
+    const COINS_PER_EZ_POINT = 15;
+    // The most EZ Points the game can give in one day. Keep in sync with
+    // MiniGameViewModel.dailyEZPointCap.
+    const DAILY_EZ_POINT_CAP = 100;
+    // Coins are never rounded away: leftover coins stay banked and count toward the next EZ Point,
+    // on this day or any later one. Only the daily cap drops them. `state` is { earnedToday, carry }
+    // and is updated in place. Keep in sync with MiniGameViewModel.ledger(for:today:).
+    function ledgerFor(state, score) {
+        const available = state.carry + Math.max(0, score);
+        const earned = Math.min(DAILY_EZ_POINT_CAP - state.earnedToday,
+                                Math.floor(available / COINS_PER_EZ_POINT));
+        state.earnedToday += earned;
+        state.carry = state.earnedToday >= DAILY_EZ_POINT_CAP
+            ? 0 : available - earned * COINS_PER_EZ_POINT;
+        return earned;
     }
 
-    // Testing: every level is playable from the start screen. Turn off to require winning
-    // the previous level first.
+    // Testing only: true makes every level playable from the start screen. Off, a level opens
+    // only after the one before it is won.
     const UNLOCK_ALL_LEVELS = true;
 
-    // PLACEHOLDER art: set a path (relative to this file) to replace the drawn version.
-    // Hit areas don't change, so keep replacement art about the same size and position.
+    // Custom art: PNGs next to this file (MyEZ/Games). A file that's missing falls back to
+    // the drawn version. Sizes are in points; make the PNG 3x (sizes in GameArt/README.md).
+    // Hit areas don't change, so keep replacement art lined up with the templates.
     const ART = {
-        background: null, // fills the whole screen
-        avatar: null,     // the shooter's body; the gun arm is still drawn on top
-        slide: null       // the water slide and pool
+        background: null,                   // fills the whole screen (replaces all 10 themes)
+        avatar: 'ww-avatar.png',            // 44x84, facing right; the gun arm is drawn on top
+        slide: 'ww-slide.png',              // 260x340, the water slide and pool
+        gun_pistol: 'ww-gun-pistol.png',    // guns: pointing right, grip at the left
+        gun_fast: 'ww-gun-rifle.png',
+        gun_auto: 'ww-gun-machinegun.png',
+        gun_shotgun: 'ww-gun-shotgun.png'
     };
+    // Measured from ww-slide.png; re-measure if the slide is re-exported. BOX is where the
+    // drawing sits inside the PNG (px). EDGE is its right-hand outline, the part birds hit
+    // (crest, lane walls and palm, not the pool), as fractions of BOX's width at 41 evenly
+    // spaced heights, top to bottom. EXIT is where the lane meets the pool.
+    const SLIDE_ART_BOX = { x: 1, y: 404, w: 757, h: 616 };
+    const SLIDE_ART_EDGE = [0.225, 0.284, 0.318, 0.341, 0.359, 0.37, 0.375, 0.374, 0.363, 0.209,
+        0.218, 0.258, 0.284, 0.295, 0.3, 0.309, 0.329, 0.339, 0.346, 0.583, 0.604, 0.6, 0.594,
+        0.602, 0.605, 0.604, 0.568, 0.668, 0.694, 0.704, 0.711, 0.723, 0.733, 0.733, 0.733,
+        0.733, 0.733, 0.733, 0.733, 0.733, 0.733];
+    const SLIDE_ART_EXIT = 0.733;
+    // ww-avatar.png's right shoulder, in pt from the middle of its feet, and the colors the
+    // game paints the gun arm in so it matches the avatar's jacket. Re-measure on a new avatar.
+    const AVATAR_ART_SHOULDER = { x: 7, y: 56 };
+    const AVATAR_ART_ARM = { sleeve: '#603E38', outline: '#201817', hand: '#E1AEA1' };
+    const GUN_ART_TOP = 12;  // pt from the top of a gun PNG to the barrel line
+    const GUN_ART_BACK = 8;  // pt from the left of a gun PNG to the hand
+    const GUN_ART_H = 30;    // pt; width is GUN_ART_BACK + the gun's length
 
     // PLACEHOLDER sounds: until a file is set here, each sound is synthesized in code.
     // In the app, sound files sit next to this file, e.g. shot: 'shot.mp3'.
@@ -100,8 +139,9 @@
         slideHit: null,   // a bird pinches the inflatable
         claimGun: null,
         claimLife: null,
+        soundBomb: null,  // the sound bomb wipes out every bird
+        grenade: null,    // the grenade goes off
         doveShot: null,
-        wave: null,       // a new wave starts
         levelClear: null,
         gameOver: null
     };
@@ -174,8 +214,9 @@
         stars: {},    // level -> best stars
         coins: 0,
         unlocked: 1,
-        month: '',    // 'yyyy-MM' that monthBest belongs to
-        monthBest: {}, // level -> best score this month (browser stand-in for the app's EZ Points rule)
+        day: '',      // 'yyyy-MM-dd' that dayPoints belongs to
+        dayPoints: 0, // EZ Points earned today (browser stand-in for the app's rule)
+        carry: 0,     // coins banked toward the next EZ Point; survives the day change
 
         load() {
             try {
@@ -188,7 +229,7 @@
             try {
                 localStorage.setItem('myezGameStats', JSON.stringify({
                     best: this.best, stars: this.stars, coins: this.coins, unlocked: this.unlocked,
-                    month: this.month, monthBest: this.monthBest
+                    day: this.day, dayPoints: this.dayPoints, carry: this.carry
                 }));
             } catch (e) {}
         },
@@ -337,6 +378,35 @@
         ctx.stroke();
     }
 
+    // Round black bomb with sound waves, for the sound bomb crate
+    function drawSoundBomb(cx, cy) {
+        circleO(cx - 3, cy, 7, INK, 1.5);
+        ctx.strokeStyle = '#2563EB';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        for (const r of [4, 8]) {
+            ctx.beginPath();
+            ctx.arc(cx + 2, cy, r + 4, -0.7, 0.7);
+            ctx.stroke();
+        }
+    }
+
+    // Green pineapple grenade with its pin, for the grenade crate
+    function drawGrenade(cx, cy) {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 1, 6, 7.5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#4D7C0F';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        boxO(cx - 3, cy - 9, 6, 4, 1, C.metal, 1.2);
+        ctx.beginPath();
+        ctx.arc(cx + 6, cy - 7, 3, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+    }
+
     function drawProgressBar(x, y, w, h, frac, color) {
         boxO(x, y, w, h, h / 2, C.track, 2);
         if (frac > 0) boxO(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, h / 2, color, 2);
@@ -386,7 +456,7 @@
         src.start(t, Math.random() * 0.5, dur);
     }
 
-    const SHOT_PITCH = { pistol: 900, fast: 1400, auto: 1100, machine: 700 };
+    const SHOT_PITCH = { pistol: 900, fast: 1400, auto: 1100, shotgun: 450 };
     const SYNTH = {
         shot(ac, t, o) {
             const p = SHOT_PITCH[o.gun] || 900;
@@ -409,7 +479,15 @@
         },
         claimLife(ac, t) { [523, 659, 784].forEach((f, i) => tone(ac, t + i * 0.08, 'sine', f, f, 0.14, 0.18)); },
         doveShot(ac, t) { tone(ac, t, 'sine', 700, 300, 0.3, 0.15); },
-        wave(ac, t) { [392, 523].forEach((f, i) => tone(ac, t + i * 0.1, 'triangle', f, f, 0.12, 0.14)); },
+        soundBomb(ac, t) {
+            tone(ac, t, 'sine', 90, 40, 0.8, 0.45);           // deep boom
+            tone(ac, t, 'sawtooth', 1800, 200, 0.6, 0.06);    // falling whine
+            noise(ac, t, 0.6, 0.3, 700, 0.6);
+        },
+        grenade(ac, t) {
+            tone(ac, t, 'square', 140, 45, 0.35, 0.2);
+            noise(ac, t, 0.45, 0.45, 1200, 0.5);
+        },
         levelClear(ac, t) { [392, 523, 659, 784].forEach((f, i) => tone(ac, t + i * 0.09, 'triangle', f, f, 0.14, 0.16)); },
         gameOver(ac, t) { [392, 330, 262].forEach((f, i) => tone(ac, t + i * 0.18, 'triangle', f, f * 0.97, 0.22, 0.18)); }
     };
@@ -543,11 +621,27 @@
         const poolW = clamp(W * 0.12, 50, 90);
         const homePx = Math.min(W - 44, x2 - 12 + poolW + 34); // where the shooter starts each level
         const px = screen === 'game' && game.playerX !== null ? game.playerX : homePx;
+        if (art('slide')) {
+            // The slide PNG keeps its own proportions; its measured outline is the hit surface
+            const artW = clamp(W * 0.74, 220, 340);
+            const artTop = groundY - artW * SLIDE_ART_BOX.h / SLIDE_ART_BOX.w;
+            const artX2 = x0 + artW * SLIDE_ART_EXIT;
+            const artHome = Math.min(W - 44, x0 + artW + 34);
+            return { groundY, x0, x1: x0 + artW * SLIDE_ART_EDGE[0], x2: artX2, top: artTop,
+                     poolW: x0 + artW - artX2 + 12, homePx: artHome, py: groundY, artW,
+                     px: screen === 'game' && game.playerX !== null ? game.playerX : artHome };
+        }
         return { groundY, x0, x1, x2, top, poolW, px, homePx, py: groundY };
     }
 
     // x of the slide's front surface at height y (quarter ellipse from platform to exit)
     function slideSurfaceX(L, y) {
+        if (L.artW) {
+            const f = clamp((y - L.top) / (L.groundY - L.top), 0, 1) * (SLIDE_ART_EDGE.length - 1);
+            const i = Math.min(SLIDE_ART_EDGE.length - 2, Math.floor(f));
+            const e = SLIDE_ART_EDGE[i] + (SLIDE_ART_EDGE[i + 1] - SLIDE_ART_EDGE[i]) * (f - i);
+            return L.x0 + L.artW * e;
+        }
         if (y <= L.top) return L.x1;
         const t = Math.min(1, (y - L.top) / (L.groundY - L.top));
         return L.x2 - (L.x2 - L.x1) * Math.sqrt(1 - t * t);
@@ -570,13 +664,19 @@
 
     // MARK: - Background, one theme per level, cached until the size or theme changes
 
-    // Level 1 park, 2 beach, 3 desert, 4 street
-    const THEMES = ['park', 'beach', 'desert', 'street'];
+    // One theme per level, in level order
+    const THEMES = ['park', 'beach', 'desert', 'street', 'farm', 'lake', 'forest', 'snow', 'city', 'dusk'];
     const THEME_COLORS = {
         park:   { skyTop: C.skyTop, skyBottom: C.skyBottom, ground: C.grass },
         beach:  { skyTop: '#6EC1F2', skyBottom: '#E3F5FF', ground: '#F3D58C' },
         desert: { skyTop: '#F6B26B', skyBottom: '#FDE8C4', ground: '#E8B566' },
-        street: { skyTop: '#7FB3E0', skyBottom: '#D9E9F7', ground: '#6B7280' }
+        street: { skyTop: '#7FB3E0', skyBottom: '#D9E9F7', ground: '#6B7280' },
+        farm:   { skyTop: '#8CCBF0', skyBottom: '#E6F5FF', ground: '#7BBF5A' },
+        lake:   { skyTop: '#7EC3EE', skyBottom: '#E6F4FF', ground: '#6FB16A' },
+        forest: { skyTop: '#9BD3E8', skyBottom: '#E6F6EC', ground: '#4E8F4A' },
+        snow:   { skyTop: '#A9C9E8', skyBottom: '#EEF5FC', ground: '#F8FAFC' },
+        city:   { skyTop: '#F59E7A', skyBottom: '#FDE2C8', ground: '#4B5563' },
+        dusk:   { skyTop: '#8C9AE0', skyBottom: '#F9CFE0', ground: '#5E8F6A' }
     };
 
     let bgCache = null;
@@ -676,6 +776,123 @@
         }
     }
 
+    // A pine: short trunk and three stacked tiers; snow puts a white cap on each tier
+    function drawPine(g, x, gy, h, color, snow) {
+        g.beginPath();
+        g.rect(x - 4, gy - h * 0.18, 8, h * 0.18);
+        inkFill(g, '#8B5A3C', 2.5);
+        for (let i = 0; i < 3; i++) {
+            const base = gy - h * 0.14 - i * h * 0.24;
+            const half = h * 0.26 * (1 - i * 0.22);
+            const apex = base - h * 0.42;
+            g.beginPath();
+            g.moveTo(x - half, base);
+            g.lineTo(x, apex);
+            g.lineTo(x + half, base);
+            g.closePath();
+            inkFill(g, color, 2.5);
+            if (snow) {
+                g.beginPath();
+                g.moveTo(x - half * 0.45, apex + h * 0.19);
+                g.lineTo(x, apex);
+                g.lineTo(x + half * 0.45, apex + h * 0.19);
+                g.closePath();
+                inkFill(g, C.white, 2);
+            }
+        }
+    }
+
+    // A peak with an optional zigzag snowcap
+    function drawMountain(g, x, gy, w, h, color, cap) {
+        g.beginPath();
+        g.moveTo(x - w / 2, gy);
+        g.lineTo(x, gy - h);
+        g.lineTo(x + w / 2, gy);
+        g.closePath();
+        inkFill(g, color, 3);
+        if (!cap) return;
+        const k = 0.32; // how far down the cap reaches
+        g.beginPath();
+        g.moveTo(x, gy - h);
+        g.lineTo(x + w / 2 * k, gy - h * (1 - k));
+        g.lineTo(x + w * 0.06, gy - h * (1 - k * 0.7));
+        g.lineTo(x - w * 0.04, gy - h * (1 - k));
+        g.lineTo(x - w * 0.1, gy - h * (1 - k * 0.75));
+        g.lineTo(x - w / 2 * k, gy - h * (1 - k));
+        g.closePath();
+        inkFill(g, C.white, 2.5);
+    }
+
+    // A red barn: walls, gambrel roof, white-crossed door
+    function drawBarn(g, x, gy, w, h) {
+        g.beginPath();
+        g.rect(x, gy - h, w, h);
+        inkFill(g, '#D9443B', 3);
+        g.beginPath();
+        g.moveTo(x - 5, gy - h);
+        g.lineTo(x + w * 0.15, gy - h - w * 0.28);
+        g.lineTo(x + w / 2, gy - h - w * 0.42);
+        g.lineTo(x + w * 0.85, gy - h - w * 0.28);
+        g.lineTo(x + w + 5, gy - h);
+        g.closePath();
+        inkFill(g, '#7A2A24', 3);
+        const dw = w * 0.36, dh = h * 0.6, dx = x + (w - dw) / 2, dy = gy - dh;
+        g.beginPath();
+        g.rect(dx, dy, dw, dh);
+        inkFill(g, '#B8322B', 2.5);
+        g.strokeStyle = C.white;
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(dx + 3, dy + 3); g.lineTo(dx + dw - 3, gy - 3);
+        g.moveTo(dx + dw - 3, dy + 3); g.lineTo(dx + 3, gy - 3);
+        g.stroke();
+    }
+
+    // A wooden fence along the whole width, standing on y
+    function drawFence(g, y, color) {
+        g.fillStyle = INK;
+        g.fillRect(0, y - 22, W, 6);
+        g.fillRect(0, y - 11, W, 6);
+        g.fillStyle = color;
+        g.fillRect(0, y - 21, W, 4);
+        g.fillRect(0, y - 10, W, 4);
+        for (let x = 8; x < W; x += 28) {
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x, y - 26);
+            g.lineTo(x + 4, y - 30);
+            g.lineTo(x + 8, y - 26);
+            g.lineTo(x + 8, y);
+            g.closePath();
+            inkFill(g, color, 2);
+        }
+    }
+
+    // A tower block with a grid of lit windows
+    function drawTower(g, x, gy, w, h, wall, lit) {
+        g.beginPath();
+        g.rect(x, gy - h, w, h);
+        inkFill(g, wall, 3);
+        g.fillStyle = lit;
+        for (let wy = gy - h + 10; wy < gy - 14; wy += 16) {
+            for (let wx = x + 7; wx < x + w - 10; wx += 13) {
+                if ((Math.floor(wx * 7 + wy * 3) % 5) !== 0) g.fillRect(wx, wy, 6, 8);
+            }
+        }
+    }
+
+    // Twinkle: a small four-point star drawn on the cached background
+    function drawSparkle(g, x, y, r) {
+        g.beginPath();
+        g.moveTo(x, y - r);
+        g.quadraticCurveTo(x, y, x + r, y);
+        g.quadraticCurveTo(x, y, x, y + r);
+        g.quadraticCurveTo(x, y, x - r, y);
+        g.quadraticCurveTo(x, y, x, y - r);
+        g.fillStyle = '#FFFBEB';
+        g.fill();
+    }
+
     function buildBackground() {
         const L = sceneLayout();
         const theme = currentTheme();
@@ -765,11 +982,106 @@
             g.globalAlpha = 1;
             g.fillStyle = '#CBD5E1';
             g.fillRect(0, gy - 10, W, 10);
+        } else if (theme === 'farm') {
+            drawSun(g, W * 0.8, safeTop + 150, 32);
+            const hill = { cx: W * 0.6, cy: gy + 10, rx: W * 0.8, ry: 110 };
+            g.beginPath();
+            g.ellipse(hill.cx, hill.cy, hill.rx, hill.ry, 0, Math.PI, 0);
+            g.fillStyle = '#A8D99F';
+            g.fill();
+            g.globalAlpha = 0.6;
+            const bw = 62, bx = W * 0.6;
+            drawBarn(g, bx, ellipseTop(hill, bx + bw / 2) + 6, bw, 44);
+            g.globalAlpha = 0.85;
+            drawFence(g, gy, '#F5E6C8');
+            g.globalAlpha = 1;
+        } else if (theme === 'lake') {
+            // Snowcapped peaks behind a lake
+            const shore = gy - 46;
+            g.globalAlpha = 0.6;
+            drawMountain(g, W * 0.42, shore, W * 0.8, Math.min(230, (shore - safeTop) * 0.5), '#9AA8C7', true);
+            drawMountain(g, W * 0.88, shore, W * 0.62, Math.min(170, (shore - safeTop) * 0.38), '#8696BD', true);
+            g.globalAlpha = 1;
+            g.fillStyle = '#4FA8D8';
+            g.fillRect(0, shore, W, gy - shore);
+            g.fillStyle = INK;
+            g.fillRect(0, shore - 1.5, W, 3);
+            g.strokeStyle = 'rgba(255,255,255,0.7)';
+            g.lineWidth = 2.5;
+            g.lineCap = 'round';
+            for (let row = 0; row < 2; row++) {
+                const wy = shore + 12 + row * 14;
+                for (let wx = (row % 2) * 40 + 16; wx < W; wx += 80) {
+                    g.beginPath();
+                    g.moveTo(wx, wy);
+                    g.lineTo(wx + 22, wy);
+                    g.stroke();
+                }
+            }
+            g.fillStyle = '#8BC57E';
+            g.fillRect(0, gy - 8, W, 8);
+        } else if (theme === 'forest') {
+            // A far row of small faded pines, then a nearer row
+            g.globalAlpha = 0.45;
+            for (let i = 0, x = 6; x < W + 20; i++, x += 34) drawPine(g, x, gy - 6, 64 + (i * 23) % 22, '#3E7D47');
+            g.globalAlpha = 0.8;
+            for (let i = 0, x = W * 0.38; x < W + 30; i++, x += 74) drawPine(g, x, gy, 110 + (i * 31) % 30, '#2F6B3A');
+            g.globalAlpha = 1;
+        } else if (theme === 'snow') {
+            const hill = { cx: W * 0.55, cy: gy + 10, rx: W * 0.8, ry: 120 };
+            g.beginPath();
+            g.ellipse(hill.cx, hill.cy, hill.rx, hill.ry, 0, Math.PI, 0);
+            inkFill(g, '#E2ECF6', 3);
+            g.globalAlpha = 0.6;
+            for (const [fx, h] of [[0.42, 70], [0.56, 90], [0.7, 62], [0.86, 84]]) {
+                const x = W * fx;
+                drawPine(g, x, ellipseTop(hill, x) + 4, h, '#3E7D5A', true);
+            }
+            g.globalAlpha = 1;
+            g.fillStyle = '#DCE6F0';
+            g.fillRect(0, gy - 8, W, 8);
+        } else if (theme === 'city') {
+            // A faded skyline at sunset
+            drawSun(g, W * 0.72, safeTop + 190, 40);
+            const walls = ['#7C6A9E', '#8E7BB3', '#6B5B95', '#9A86BF'];
+            g.globalAlpha = 0.55;
+            for (let i = 0, x = 4; x < W; i++) {
+                const w = 38 + (i * 17) % 22;
+                const h = 90 + (i * 53) % 110;
+                drawTower(g, x, gy - 10, w, Math.min(h, (gy - safeTop) * 0.45), walls[i % walls.length], '#FDE68A');
+                x += w + 6;
+            }
+            g.globalAlpha = 1;
+            g.fillStyle = '#CBD5E1';
+            g.fillRect(0, gy - 10, W, 10);
+        } else if (theme === 'dusk') {
+            g.beginPath();
+            g.arc(W * 0.78, safeTop + 150, 28, 0, Math.PI * 2);
+            inkFill(g, '#FEF9C3', 3);
+            g.fillStyle = 'rgba(30,27,75,0.12)';
+            for (const [dx, dy, r] of [[-9, -6, 6], [8, 7, 5], [6, -10, 3]]) {
+                g.beginPath();
+                g.arc(W * 0.78 + dx, safeTop + 150 + dy, r, 0, Math.PI * 2);
+                g.fill();
+            }
+            for (let i = 0; i < 14; i++) {
+                const sx = ((i * 0.618 + 0.13) % 1) * W;
+                const sy = safeTop + 110 + ((i * 0.37 + 0.2) % 1) * (gy - safeTop) * 0.35;
+                drawSparkle(g, sx, sy, 3 + (i % 3));
+            }
+            g.beginPath();
+            g.ellipse(W * 0.3, gy + 20, W * 0.65, 120, 0, Math.PI, 0);
+            g.fillStyle = '#9D8FD0';
+            g.fill();
+            g.beginPath();
+            g.ellipse(W * 0.9, gy + 20, W * 0.55, 80, 0, Math.PI, 0);
+            g.fillStyle = '#7FA88A';
+            g.fill();
         }
 
         g.fillStyle = T.ground;
         g.fillRect(0, gy, W, H - gy);
-        if (theme === 'street') {
+        if (theme === 'street' || theme === 'city') {
             // Road dashes
             g.fillStyle = C.yellow;
             for (let x = 10; x < W; x += 44) g.fillRect(x, gy + 22, 24, 4);
@@ -803,41 +1115,49 @@
 
     // MARK: - Water slide
 
+    // Styled after the EZ tropical wave slide: blue tower with a curling wave crest, gray stone
+    // band, green wavy lane walls, a palm tree and a gray-rimmed splash pool.
     function drawWaterSlide(L, t) {
         const gy = L.groundY;
+        const h = gy - L.top;
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
 
-        // Canopy arch over the platform
-        const archX = (L.x0 + L.x1) / 2 + 2, archR = (L.x1 - L.x0) / 2 + 2;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 13;
-        ctx.beginPath();
-        ctx.arc(archX, L.top, archR, Math.PI, 0);
-        ctx.stroke();
-        ctx.strokeStyle = C.rail;
-        ctx.lineWidth = 7;
-        ctx.stroke();
+        drawWaveCrest(L);
 
-        // Inflated body
+        // Blue tower with white wavy seams
         slideBodyPath(L);
         ctx.fillStyle = C.slide;
         ctx.fill();
-
-        // Wavy horizontal baffle seams and base tube, clipped to the body
         ctx.save();
         slideBodyPath(L);
         ctx.clip();
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-        ctx.lineWidth = 2.5;
-        for (let y = L.top + 20; y < gy - 14; y += 20) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 1.5;
+        for (let y = L.top + 14; y < gy - 10; y += 13) {
             ctx.beginPath();
             ctx.moveTo(L.x0, y);
-            for (let x = L.x0, s = 1; x <= L.x2; x += 12, s = -s) ctx.quadraticCurveTo(x + 6, y + 5 * s, x + 12, y);
+            for (let x = L.x0, s = 1; x <= L.x2; x += 18, s = -s) ctx.quadraticCurveTo(x + 9, y + 4 * s, x + 18, y);
             ctx.stroke();
         }
-        ctx.fillStyle = C.slideDark;
-        ctx.fillRect(L.x0, gy - 12, L.x2 - L.x0, 12);
+        // Green band across the top of the tower, under the crest
+        ctx.fillStyle = C.slideGreen;
+        ctx.fillRect(L.x0, L.top, L.x2 - L.x0, Math.min(16, h * 0.06));
+        // Gray stone band running down just inside the lane
+        ctx.save();
+        ctx.translate(-14, 4);
+        ctx.beginPath();
+        ctx.moveTo(L.x0, L.top);
+        ctx.lineTo(L.x1, L.top);
+        slideCurve(L);
+        ctx.strokeStyle = C.stoneDark;
+        ctx.lineWidth = 17;
+        ctx.stroke();
+        ctx.strokeStyle = C.stone;
+        ctx.lineWidth = 13;
+        ctx.stroke();
+        ctx.restore();
+        drawGrassEdge(L.x0, L.x2, gy);
         ctx.restore();
 
         slideBodyPath(L);
@@ -845,7 +1165,7 @@
         ctx.strokeStyle = INK;
         ctx.stroke();
 
-        // Puffy side rail along the platform and slide lane
+        // Green wavy lane wall: a fat rail with puffy scallops along it
         ctx.beginPath();
         ctx.moveTo(L.x0 + 6, L.top);
         ctx.lineTo(L.x1, L.top);
@@ -853,8 +1173,20 @@
         ctx.strokeStyle = INK;
         ctx.lineWidth = 16;
         ctx.stroke();
-        ctx.strokeStyle = C.rail;
+        ctx.strokeStyle = C.slideGreen;
         ctx.lineWidth = 10;
+        ctx.stroke();
+        for (let k = 1; k < 8; k++) {
+            const y = L.top + h * (k / 8) * 0.9;
+            const x = slideSurfaceX(L, y);
+            circleO(x - 7, y, 9, k % 2 ? C.slideGreen : C.slideGreenLight, 2.5);
+        }
+        // Blue lip on the outer edge of the lane
+        ctx.beginPath();
+        ctx.moveTo(L.x1, L.top);
+        slideCurve(L);
+        ctx.strokeStyle = C.rail;
+        ctx.lineWidth = 3;
         ctx.stroke();
 
         // Water running down the lane
@@ -868,13 +1200,24 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Splash pool with inflated rim
+        // Palm stands in front of the lane, low on the slide
+        drawSlidePalm(L.x0 + (L.x2 - L.x0) * 0.62, gy - 10, h * 0.32);
+
+        // Splash pool: blue walls, taller back wall, gray inner rim
         const px = L.x2 - 12, pw = L.poolW;
-        boxO(px, gy - 20, pw, 22, 11, C.slideDark, 3);
+        boxO(px + pw - 16, gy - 34, 16, 34, 8, C.slide, 3);
+        boxO(px, gy - 22, pw, 24, 11, C.slide, 3);
+        boxO(px + 5, gy - 18, pw - 10, 9, 4.5, C.stone, 1.5);
         ctx.fillStyle = C.water;
         ctx.beginPath();
-        ctx.ellipse(px + pw / 2, gy - 12, pw / 2 - 8, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + pw / 2, gy - 13, pw / 2 - 11, 3.5, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px, gy - 10, pw, 10);
+        ctx.clip();
+        drawGrassEdge(px, px + pw, gy);
+        ctx.restore();
 
         // Splash droplets at the exit
         ctx.fillStyle = C.water;
@@ -882,14 +1225,125 @@
             const p = (t * 1.4 + k / 4) % 1;
             ctx.globalAlpha = 1 - p;
             ctx.beginPath();
-            ctx.arc(L.x2 + 4 + k * 6 + p * 10, gy - 22 - Math.sin(p * Math.PI) * 16, 2.5, 0, Math.PI * 2);
+            ctx.arc(L.x2 + 4 + k * 6 + p * 10, gy - 24 - Math.sin(p * Math.PI) * 16, 2.5, 0, Math.PI * 2);
             ctx.fill();
         }
         ctx.globalAlpha = 1;
     }
 
+    // Blue wave curling over the platform with a white foam tip and a dark tunnel under it
+    function drawWaveCrest(L) {
+        const x0 = L.x0, y = L.top, w = L.x1 - L.x0;
+        const H = 54, tip = L.x1 + 22;   // crest height above the platform, foam tip x
+        ctx.beginPath();
+        ctx.moveTo(x0, y + 4);
+        ctx.lineTo(x0, y - H * 0.4);
+        ctx.bezierCurveTo(x0, y - H * 1.05, x0 + w * 0.8, y - H * 1.1, tip, y - H * 0.7);
+        ctx.lineTo(L.x1 + 2, y - H * 0.3);
+        ctx.quadraticCurveTo(x0 + w * 0.5, y - H * 0.45, x0 + w * 0.4, y + 4);
+        ctx.closePath();
+        ctx.fillStyle = C.slide;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Tunnel opening under the curl
+        ctx.beginPath();
+        ctx.moveTo(x0 + w * 0.4, y + 4);
+        ctx.quadraticCurveTo(x0 + w * 0.5, y - H * 0.45, L.x1 + 2, y - H * 0.3);
+        ctx.lineTo(L.x1 + 4, y + 4);
+        ctx.closePath();
+        ctx.fillStyle = INK;
+        ctx.fill();
+        // White seams across the wave face
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = 1.5;
+        for (const k of [0.25, 0.5]) {
+            ctx.beginPath();
+            ctx.moveTo(x0 + 4, y - H * k);
+            ctx.quadraticCurveTo(x0 + w * 0.3, y - H * (k + 0.4), x0 + w * 0.6, y - H * (k + 0.38));
+            ctx.stroke();
+        }
+        // Foam curl at the tip
+        ctx.beginPath();
+        ctx.moveTo(x0 + w * 0.5, y - H * 0.95);
+        ctx.bezierCurveTo(x0 + w * 0.9, y - H * 1.12, tip + 12, y - H * 0.95, tip + 6, y - H * 0.42);
+        ctx.quadraticCurveTo(tip - 4, y - H * 0.8, x0 + w * 0.5, y - H * 0.95);
+        ctx.closePath();
+        ctx.fillStyle = C.foam;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+    }
+
+    // Inflatable palm: banded brown trunk and a crown of puffy green fronds
+    function drawSlidePalm(x, base, height) {
+        const top = base - height;
+        boxO(x - 7, top, 14, height, 5, C.palmTrunk, 2);
+        ctx.strokeStyle = C.cream;
+        ctx.lineWidth = 2;
+        for (let y = top + height * 0.3; y < base - 4; y += height * 0.28) line(x - 6, y, x + 6, y);
+        // Back tier droops down to the sides, front tier fans up
+        const fronds = [[-2.9, 1], [-0.25, 1], [-3.4, 1], [0.25, 1], [-2.3, 0], [-0.85, 0], [-1.57, 0]];
+        ctx.lineWidth = 2;
+        for (const [a, back] of fronds) {
+            ctx.save();
+            ctx.translate(x, top + (back ? 2 : -2));
+            ctx.rotate(a);
+            ctx.beginPath();
+            ctx.ellipse(15, 0, 17, 6.5, back ? 0.35 : 0.2, 0, Math.PI * 2);
+            ctx.fillStyle = back ? C.slideGreen : C.slideGreenLight;
+            ctx.fill();
+            ctx.strokeStyle = INK;
+            ctx.stroke();
+            ctx.restore();
+        }
+        circleO(x, top, 5, C.palmTrunk, 2);
+    }
+
+    // Row of green grass spikes printed along the bottom of the inflatable
+    function drawGrassEdge(xa, xb, gy) {
+        ctx.fillStyle = C.slideGreen;
+        ctx.beginPath();
+        ctx.moveTo(xa, gy);
+        for (let x = xa; x < xb; x += 9) {
+            ctx.lineTo(x + 4.5, gy - 8);
+            ctx.lineTo(x + 9, gy);
+        }
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // The slide PNG filled solid red, made once, for the hit flash
+    let slideTintCanvas = null;
+    function slideTint() {
+        const img = art('slide');
+        if (!img) return null;
+        if (!slideTintCanvas) {
+            slideTintCanvas = document.createElement('canvas');
+            slideTintCanvas.width = img.naturalWidth;
+            slideTintCanvas.height = img.naturalHeight;
+            const t = slideTintCanvas.getContext('2d');
+            t.drawImage(img, 0, 0);
+            t.globalCompositeOperation = 'source-in';
+            t.fillStyle = C.red;
+            t.fillRect(0, 0, img.naturalWidth, img.naturalHeight);
+        }
+        return slideTintCanvas;
+    }
+
     // Red silhouette laid over the slide when a bird gets through
     function drawSlideFlash(L, alpha) {
+        const tint = slideTint();
+        if (tint && L.artW) {
+            const B = SLIDE_ART_BOX;
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.8;
+            ctx.drawImage(tint, B.x, B.y, B.w, B.h, L.x0, L.top, L.artW, L.groundY - L.top);
+            ctx.restore();
+            return;
+        }
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = C.red;
@@ -906,26 +1360,41 @@
 
     // Every gun the shooter can hold. Shooting a falling crate swaps in an upgrade
     // for UPGRADE_TIME, then he goes back to the level's own gun (pistol unless the level sets one).
+    // spread: radians between the bullets of one shot (SPREAD if unset).
     const GUNS = {
         pistol:  { name: 'Pistol',      speed: 650,  cooldown: 0.12, auto: false, pellets: 1, length: 22, bullet: C.white },
-        fast:    { name: 'Fast Gun',    speed: 1300, cooldown: 0.12, auto: false, pellets: 1, length: 30, bullet: C.red },
-        auto:    { name: 'Auto Gun',    speed: 800,  cooldown: 0.09, auto: true,  pellets: 1, length: 30, bullet: C.yellow },
-        machine: { name: 'Machine Gun', speed: 800,  cooldown: 0.18, auto: false, pellets: 3, length: 39, bullet: C.white }
+        fast:    { name: 'Rifle',       speed: 1300, cooldown: 0.12, auto: false, pellets: 1, length: 30, bullet: C.red },
+        auto:    { name: 'Machine Gun', speed: 800,  cooldown: 0.09, auto: true,  pellets: 1, length: 30, bullet: C.yellow },
+        shotgun: { name: 'Shotgun',     speed: 1250, cooldown: 0.18, auto: false, pellets: 5, spread: 0.08, length: 38, bullet: C.amber }
     };
-    const UPGRADES = ['fast', 'auto', 'machine'];
+    const UPGRADES = ['fast', 'auto', 'shotgun'];
     const UPGRADE_TIME = 15;
     const WALK_SPEED = 260;     // px/s
     const WALK_HINT_TIME = 6;   // s the ground hint shows at the start of a level
-    const SPREAD = 0.12; // radians between machine-gun bullets
+    const SPREAD = 0.12; // default radians between the bullets of one shot
 
-    function gunPivot(L) {
+    // Shoulder the gun arm turns around. The avatar PNG draws one arm and leaves the gun arm
+    // to the game, so its pivot is that PNG's right shoulder (mirrored when facing left).
+    function gunPivot(L, facingLeft) {
+        if (art('avatar')) {
+            const dx = AVATAR_ART_SHOULDER.x;
+            return { x: L.px + (facingLeft ? -dx : dx), y: L.py - AVATAR_ART_SHOULDER.y };
+        }
         return { x: L.px, y: L.py - 52 };
     }
 
     function muzzlePos(L, aim, kind) {
-        const p = gunPivot(L);
+        const p = gunPivot(L, Math.cos(aim) < 0);
         const len = ARM_LEN + GUNS[kind].length;
         return { x: p.x + Math.cos(aim) * len, y: p.y + Math.sin(aim) * len };
+    }
+
+    // The gun's PNG when there is one, else the drawn gun; same placement either way
+    function drawGunOrArt(kind) {
+        const img = art('gun_' + kind);
+        if (img) ctx.drawImage(img, ARM_LEN - GUN_ART_BACK, -GUN_ART_TOP,
+                               GUN_ART_BACK + GUNS[kind].length, GUN_ART_H);
+        else drawGun(kind);
     }
 
     // Drawn pointing along +x, starting at the hand
@@ -939,13 +1408,12 @@
             boxO(a - 3, -5, 33, 10, 3, C.yellow);
             boxO(a + 9, 4, 9, 13, 2, C.metal);
             boxO(a - 1, 3, 7, 11, 2, C.metal);
-        } else if (kind === 'machine') {
-            ctx.strokeStyle = INK;
-            ctx.lineWidth = 3;
-            for (const dy of [-4, 0, 4]) line(a + 26, dy, a + 39, dy);
-            boxO(a - 3, -6, 30, 12, 3, C.metal);
-            boxO(a + 4, -2, 14, 4, 2, C.red, 1.5);
-            boxO(a - 1, 4, 8, 11, 2, C.metal);
+        } else if (kind === 'shotgun') {
+            // Wooden stock and pump under a double barrel
+            boxO(a - 6, -4, 16, 10, 3, '#8B5A3C');
+            boxO(a + 8, -6, 30, 5, 2, C.metal, 2);
+            boxO(a + 8, -1, 30, 5, 2, C.metal, 2);
+            boxO(a + 16, 4, 12, 6, 2, '#8B5A3C', 2);
         } else {
             boxO(a - 3, -4, 25, 8, 2, C.metal);
             boxO(a - 1, 2, 7, 11, 2, C.metal);
@@ -983,19 +1451,37 @@
         const px = L.px, gy = L.py;
         const facingLeft = Math.cos(aim) < 0;
         const avatar = art('avatar');
-        if (avatar) ctx.drawImage(avatar, px - 22, gy - 84, 44, 84);
-        else drawCharacter(px, gy, facingLeft, stride);
+        if (avatar) {
+            ctx.save();
+            ctx.translate(px, gy);
+            if (facingLeft) ctx.scale(-1, 1);
+            ctx.drawImage(avatar, -22, -84, 44, 84);
+            ctx.restore();
+        } else drawCharacter(px, gy, facingLeft, stride);
 
         // Gun arm, rotated toward the last shot; flipped when aiming left so the grip hangs down
+        const pivot = gunPivot(L, facingLeft);
         ctx.save();
-        ctx.translate(px, gy - 52);
+        ctx.translate(pivot.x, pivot.y);
         ctx.rotate(aim);
         if (facingLeft) ctx.scale(1, -1);
         ctx.lineCap = 'round';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 6;
-        line(0, 0, ARM_LEN, 0);
-        drawGun(gun);
+        if (avatar) {
+            // Jacket sleeve and hand in the avatar's own colors
+            const A = AVATAR_ART_ARM;
+            ctx.strokeStyle = A.outline;
+            ctx.lineWidth = 10;
+            line(0, 0, ARM_LEN - 3, 0);
+            ctx.strokeStyle = A.sleeve;
+            ctx.lineWidth = 7;
+            line(0, 0, ARM_LEN - 3, 0);
+            circleO(ARM_LEN - 1, 1, 3.5, A.hand, 1.5);
+        } else {
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 6;
+            line(0, 0, ARM_LEN, 0);
+        }
+        drawGunOrArt(gun);
         if (muzzleFlash > 0) {
             ctx.fillStyle = C.yellow;
             starPath(ARM_LEN + GUNS[gun].length + 6, 0, 9);
@@ -1012,7 +1498,10 @@
             ctx.drawImage(bgCache, 0, 0, W, H);
         }
         drawClouds(t);
-        if (slide) ctx.drawImage(slide, L.x0, L.top - 40, L.x2 + L.poolW - L.x0, L.groundY - L.top + 40);
+        if (slide && L.artW) {
+            const B = SLIDE_ART_BOX;
+            ctx.drawImage(slide, B.x, B.y, B.w, B.h, L.x0, L.top, L.artW, L.groundY - L.top);
+        }
         else drawWaterSlide(L, t);
         drawPlayer(L, aim === undefined ? DEFAULT_AIM : aim, gun || 'pistol', muzzleFlash || 0, stride || 0);
     }
@@ -1126,21 +1615,44 @@
 
     // MARK: - Game rules
 
-    // Each level is WAVES waves of WAVE_TIME with a BREAK_TIME breather before each one.
-    // Within a level, every wave spawns a bit faster and flies a bit faster.
-    const WAVES = 5;
-    const WAVE_TIME = 9;   // s
-    const BREAK_TIME = 2.5; // s
+    // Each level is LEVEL_TIME of birds after a READY_TIME "get ready", at a steady pace.
+    // Difficulty climbs evenly from level 1 to level 10. gun: the level's own gun (pistol if unset).
+    const LEVEL_TIME = 45;  // s
+    const READY_TIME = 2.5; // s
+    const EARLY = ['sky', 'corner', 'side'];
+    const MID = ['sky', 'corner', 'side', 'beside'];
+    const LATE = ['sky', 'corner', 'side', 'beside', 'feet'];
     const LEVELS = [
-        { speed: 105, every: 1.18, flock: [1, 1], zigzag: 0,  big: 0.12, origins: ['sky', 'corner', 'side'] },
-        { speed: 140, every: 0.9,  flock: [1, 2], zigzag: 12, big: 0.16, origins: ['sky', 'corner', 'side', 'beside'] },
-        { speed: 175, every: 0.7,  flock: [2, 3], zigzag: 22, big: 0.2,  origins: ['sky', 'corner', 'side', 'beside', 'feet'], gun: 'fast' },
-        { speed: 175, every: 0.55, flock: [3, 4], zigzag: 30, big: 0.25, origins: ['sky', 'corner', 'side', 'beside', 'feet'], gun: 'fast' }
+        { speed: 105, every: 1.18, flock: [1, 1], zigzag: 0,  big: 0.12, origins: EARLY },
+        { speed: 113, every: 1.11, flock: [1, 1], zigzag: 3,  big: 0.13, origins: EARLY },
+        { speed: 121, every: 1.04, flock: [1, 2], zigzag: 7,  big: 0.15, origins: EARLY },
+        { speed: 128, every: 0.97, flock: [2, 2], zigzag: 10, big: 0.16, origins: MID, gun: 'fast' },
+        { speed: 136, every: 0.9,  flock: [2, 2], zigzag: 13, big: 0.18, origins: MID, gun: 'fast' },
+        { speed: 144, every: 0.83, flock: [2, 3], zigzag: 17, big: 0.19, origins: MID, gun: 'fast' },
+        { speed: 152, every: 0.76, flock: [2, 3], zigzag: 20, big: 0.21, origins: LATE, gun: 'shotgun' },
+        { speed: 159, every: 0.69, flock: [3, 3], zigzag: 23, big: 0.22, origins: LATE, gun: 'shotgun' },
+        { speed: 167, every: 0.62, flock: [3, 4], zigzag: 27, big: 0.24, origins: LATE, gun: 'shotgun', quickGun: true },
+        { speed: 175, every: 0.55, flock: [3, 4], zigzag: 30, big: 0.25, origins: LATE, gun: 'shotgun', quickGun: true }
     ];
+    // quickGun: the level's own gun fires this much more often and its bullets fly this much faster
+    const QUICK_GUN = { cooldown: 0.6, speed: 1.25 };
     const ORIGIN_WEIGHT = { sky: 20, corner: 15, side: 30, beside: 15, feet: 20 };
     const PASSING_SHARE = 0.15; // extra birds per attacker that just fly by and never hit the slide
 
     const DOVE_EVERY = [2.5, 4.5]; // s
+    // Crates: seconds before the first one, then between one and the next. One of each kind
+    // in the air at a time. sound bomb: shooting it kills every bird on screen (doves are spared).
+    // grenade: also kills every bird, but its fragments cost the slide one health.
+    const DROP_TIMES = {
+        gun:       { first: [8, 12],  every: [14, 20] },
+        life:      { first: [10, 14], every: [12, 18] },
+        soundBomb: { first: [16, 22], every: [26, 34] },
+        grenade:   { first: [11, 16], every: [18, 26] }
+    };
+    const DROP_NAMES = { gun: 'upgrade', life: 'life', soundBomb: 'sound bomb', grenade: 'grenade' };
+    const SHRAPNEL = 22;        // fragments the grenade throws every which way
+    const SHRAPNEL_AT_SLIDE = 3; // of those, aimed at the slide; the first to land costs one health
+    const SHRAPNEL_SPEED = 650;  // px/s
     const MAX_HP = 5;              // slide health segments
     const DROP_SPEED = 80;         // px/s crates fall
     const HITSTOP = 0.05;          // s the action freezes on a hit
@@ -1170,6 +1682,7 @@
             this.level = level;
             this.hp = MAX_HP;
             this.score = 0;
+            this.bankedScore = 0; // coins already sent for this run, so none are sent twice
             this.kills = 0;
             this.shotsFired = 0;
             this.shotsHit = 0;
@@ -1198,19 +1711,20 @@
             this.walkPhase = 0;
             this.playerX = null;
             this.doveTimer = rand(1.5, 3);
-            this.gunTimer = rand(8, 12);
-            this.lifeTimer = rand(10, 14);
+            this.dropTimers = {};
+            for (const type in DROP_TIMES) this.dropTimers[type] = rand(...DROP_TIMES[type].first);
+            this.rings = []; // blast waves from bombs
+            this.shrapnel = []; // grenade fragments
             this.t = 0;
-            this.wave = 1;
-            this.phase = 'break';
-            this.phaseTime = BREAK_TIME;
+            this.phase = 'ready'; // 'ready' | 'play' | 'clear'
+            this.phaseTime = READY_TIME;
             this.spawnTimer = 0;
             this.over = false;
             this.overT = 0;
             this.won = false;
             this.results = null;
             this.buttons = null;
-            this.showBanner('Level ' + level, 'Wave 1/' + WAVES);
+            this.showBanner('Level ' + level, 'Hold out ' + LEVEL_TIME + ' seconds');
             log('level start', level);
         },
 
@@ -1218,8 +1732,14 @@
         baseGun() { return LEVELS[this.level - 1].gun || 'pistol'; },
 
         progress() {
-            const inWave = this.phase === 'wave' ? 1 - this.phaseTime / WAVE_TIME : this.phase === 'clear' ? 1 : 0;
-            return (this.wave - 1 + inWave) / WAVES;
+            if (this.phase === 'play') return 1 - this.phaseTime / LEVEL_TIME;
+            return this.phase === 'clear' ? 1 : 0;
+        },
+
+        // Whole seconds left on the level clock; the full time while getting ready
+        secondsLeft() {
+            if (this.phase === 'play') return Math.ceil(Math.max(0, this.phaseTime));
+            return this.phase === 'clear' ? 0 : LEVEL_TIME;
         },
 
         showBanner(title, sub) {
@@ -1241,8 +1761,6 @@
             }
             sound.play('birdFlap');
         },
-
-        waveSpeed(lv) { return lv.speed * (1 + 0.04 * (this.wave - 1)); },
 
         spawnAttacker(L, lv) {
             const total = lv.origins.reduce((sum, o) => sum + ORIGIN_WEIGHT[o], 0);
@@ -1273,7 +1791,7 @@
             // Dive at a random spot on the slide's face; ground skimmers stay low
             const ty = low ? rand(L.groundY - 40, L.groundY - 16) : rand(L.top + 10, L.groundY - 30);
             const tx = slideSurfaceX(L, ty);
-            const speed = this.waveSpeed(lv) * BIRD_KINDS[kind].speed;
+            const speed = lv.speed * BIRD_KINDS[kind].speed;
             const len = Math.hypot(tx - x, ty - y) || 1;
             this.birds.push({
                 kind, passing: false,
@@ -1289,7 +1807,7 @@
         spawnPasser(L, lv) {
             const top = safeTop + 90, bottom = Math.max(top + 10, L.top - 50);
             const y0 = rand(top, bottom), y1 = clamp(y0 + rand(-40, 40), top, bottom);
-            const speed = this.waveSpeed(lv) * 1.1;
+            const speed = lv.speed * 1.1;
             const dx = -(W + 80), dy = y1 - y0, len = Math.hypot(dx, dy);
             this.birds.push({
                 kind: 'normal', passing: true,
@@ -1323,11 +1841,11 @@
             const x = rand(Math.max(W * 0.3, L.x2 + 30), W - 30);
             let kind = null;
             if (type === 'gun') {
-                const others = UPGRADES.filter(k => k !== this.gun);
-                kind = others[Math.floor(Math.random() * others.length)];
+                // Any of the three on every level, even the one in hand (catching it restarts its time)
+                kind = UPGRADES[Math.floor(Math.random() * UPGRADES.length)];
             }
             this.drops.push({ type, kind, x, y: -40, sway: rand(0, 6) });
-            log(type === 'gun' ? 'upgrade falling' : 'life falling', kind ? GUNS[kind].name : '');
+            log(DROP_NAMES[type] + ' falling', kind ? GUNS[kind].name : '');
         },
 
         // MARK: Hit feedback
@@ -1348,7 +1866,8 @@
             this.poofs.push({ x, y, r: 16 * K.size, life: 0.22 });
         },
 
-        killBird(b) {
+        // quiet: killed by a bomb, which plays its own sound and haptic
+        killBird(b, quiet) {
             b.dead = true;
             const K = BIRD_KINDS[b.kind];
             this.burst(b.x, b.y, b.kind, b.kind === 'big' ? 14 : 9);
@@ -1369,10 +1888,11 @@
             this.comboPop = 0.15;
             this.bestCombo = Math.max(this.bestCombo, this.combo);
             this.score += K.points;
-            this.shake = Math.max(this.shake, b.kind === 'big' ? 7 : 4);
             this.popup('+' + K.points, C.yellow, b.x, b.y - 22, b.kind === 'big' ? 32 : 26);
-            sound.play('birdHit', { big: b.kind === 'big' });
-            haptic(b.kind === 'big' ? 'medium' : 'light');
+            if (!quiet) {
+                sound.play('birdHit', { big: b.kind === 'big' });
+                haptic(b.kind === 'big' ? 'medium' : 'light');
+            }
             log('score', { score: this.score, kind: b.kind });
         },
 
@@ -1383,6 +1903,12 @@
                 this.popup(GUNS[d.kind].name + '!', C.yellow, L.px - 40, L.py - 110, 22);
                 sound.play('claimGun');
                 log('upgrade collected', GUNS[d.kind].name);
+            } else if (d.type === 'soundBomb') {
+                this.blast(L, d, true);
+                return;
+            } else if (d.type === 'grenade') {
+                this.blast(L, d, false);
+                return;
             } else if (this.hp < MAX_HP) {
                 this.hp++;
                 this.popup('+1 Slide', C.yellow, d.x, d.y - 30, 22);
@@ -1402,8 +1928,71 @@
             }
         },
 
+        // A bomb goes off at the crate: kills every bird on screen. Doves are spared, so a
+        // bomb never costs points. The grenade (all false) also throws fragments that hurt the slide.
+        blast(L, d, all) {
+            let killed = 0;
+            for (const b of this.birds) {
+                if (b.dead || b.gone || b.kind === 'dove') continue;
+                this.killBird(b, true);
+                killed++;
+            }
+            this.rings.push({ x: d.x, y: d.y, r: 10, max: Math.hypot(W, H),
+                              life: 0.6, total: 0.6, color: all ? '#60A5FA' : C.amber });
+            this.popup(all ? 'SOUND BOMB!' : 'BOOM!', all ? C.white : C.amber, d.x, d.y - 30, 28);
+            if (killed) this.popup('x' + killed + ' birds', C.yellow, d.x, d.y + 6, 22);
+            sound.play(all ? 'soundBomb' : 'grenade');
+            haptic('heavy');
+            log(DROP_NAMES[d.type] + ' went off', { killed });
+            if (!all) this.throwShrapnel(L, d);
+        },
+
+        // Fragments fly out in every direction; a few head for the slide, and the first of
+        // those to land takes one health (strike is shared so one grenade only hurts once)
+        throwShrapnel(L, d) {
+            const strike = { done: false };
+            for (let i = 0; i < SHRAPNEL; i++) {
+                const a = rand(0, Math.PI * 2), sp = rand(0.5, 1) * SHRAPNEL_SPEED;
+                this.shrapnel.push({ x: d.x, y: d.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+                                     rot: rand(0, 6), vr: rand(-14, 14), life: rand(0.5, 0.9) });
+            }
+            for (let i = 0; i < SHRAPNEL_AT_SLIDE; i++) {
+                const ty = rand(L.top + 20, L.groundY - 30), tx = slideSurfaceX(L, ty);
+                const len = Math.hypot(tx - d.x, ty - d.y) || 1;
+                const sp = SHRAPNEL_SPEED * rand(0.95, 1.15);
+                this.shrapnel.push({ x: d.x, y: d.y, tx, ty, strike,
+                                     vx: (tx - d.x) / len * sp, vy: (ty - d.y) / len * sp,
+                                     rot: rand(0, 6), vr: rand(-14, 14), life: 3 });
+            }
+        },
+
+        // Called every frame while playing: fragments aimed at the slide hit it on arrival
+        landShrapnel(L) {
+            for (const f of this.shrapnel) {
+                if (!f.strike || f.landed) continue;
+                if ((f.tx - f.x) * f.vx + (f.ty - f.y) * f.vy > 0) continue;
+                f.landed = true;
+                f.life = 0;
+                for (let i = 0; i < 5 && this.particles.length < MAX_PARTICLES; i++) {
+                    this.particles.push({ x: f.tx, y: f.ty, vx: rand(-120, 120), vy: rand(-160, 0),
+                                          rot: rand(0, 6), vr: rand(-6, 6), life: rand(0.3, 0.5),
+                                          color: i % 2 ? C.yellow : C.amber, size: 3 });
+                }
+                if (f.strike.done) continue;
+                f.strike.done = true;
+                this.popup('-1 Slide', C.red, f.tx + 30, f.ty - 20, 22);
+                this.damageSlide();
+                if (this.over) return;
+            }
+        },
+
         hitSlide(b) {
             b.dead = true;
+            this.damageSlide();
+        },
+
+        damageSlide() {
+            if (this.over) return;
             this.hp--;
             this.combo = 0;
             this.flash = 0.35;
@@ -1437,24 +2026,26 @@
             stats.coins += coins;
             if (this.won) stats.unlocked = Math.max(stats.unlocked, Math.min(LEVELS.length, level + 1));
 
-            // EZ Points only for beating this month's best on the level, and only the improvement.
-            // The app works it out from Firebase and answers through myezSetAward; a browser uses this device.
-            let ezPoints = null;
+            // Only the coins not already banked mid-run are sent, so nothing counts twice.
+            // The app works it out from Firebase and answers through myezSetAward; a browser
+            // uses this device.
+            const pending = this.score - this.bankedScore;
+            this.bankedScore = this.score;
+            let ezPoints = null, dayTotal = 0, carryCoins = 0;
             if (!appBridge) {
-                const now = new Date();
-                const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-                if (stats.month !== month) { stats.month = month; stats.monthBest = {}; }
-                ezPoints = ezPointsFor(this.score, stats.monthBest[level] || 0);
-                stats.monthBest[level] = Math.max(stats.monthBest[level] || 0, this.score);
+                const credit = creditLocal(pending);
+                ezPoints = credit.ezPoints;
+                dayTotal = credit.dayTotal;
+                carryCoins = credit.carryCoins;
             }
             stats.save();
 
             this.results = {
-                stars, newBest, coins, ezPoints, signedIn: true,
+                stars, newBest, coins, ezPoints, dayTotal, carryCoins, signedIn: true,
                 accuracy: this.shotsFired ? Math.round(this.shotsHit / this.shotsFired * 100) : 0,
                 t: 0
             };
-            sendToApp('gameOver', { score: this.score, level, won: this.won, stars });
+            sendToApp('gameOver', { score: pending, level, won: this.won, stars });
             log('results', { level, score: this.score, stars, newBest });
         },
 
@@ -1470,6 +2061,16 @@
                 p.life -= dt;
             }
             this.particles = this.particles.filter(p => p.life > 0);
+            for (const f of this.shrapnel) {
+                f.x += f.vx * dt;
+                f.y += f.vy * dt;
+                if (!f.strike) f.vy += 500 * dt; // stray fragments arc down
+                f.rot += f.vr * dt;
+                f.life -= dt;
+            }
+            this.shrapnel = this.shrapnel.filter(f => f.life > 0);
+            for (const g of this.rings) g.life -= dt;
+            this.rings = this.rings.filter(g => g.life > 0);
             for (const p of this.poofs) p.life -= dt;
             this.poofs = this.poofs.filter(p => p.life > 0);
             for (const p of this.popups) { p.life -= dt; p.y -= 40 * dt; }
@@ -1488,33 +2089,24 @@
             this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
         },
 
-        updateWaves(dt, L) {
+        updatePhase(dt, L) {
             this.phaseTime -= dt;
-            if (this.phase === 'break') {
+            if (this.phase === 'ready') {
                 if (this.phaseTime <= 0) {
-                    this.phase = 'wave';
-                    this.phaseTime = WAVE_TIME;
+                    this.phase = 'play';
+                    this.phaseTime = LEVEL_TIME;
                     this.spawnTimer = 0.2;
-                    log('wave', this.wave);
+                    log('play', this.level);
                 }
-            } else if (this.phase === 'wave') {
+            } else if (this.phase === 'play') {
                 const lv = LEVELS[this.level - 1];
                 this.spawnTimer -= dt;
                 if (this.spawnTimer <= 0) {
-                    this.spawnTimer += lv.every / (1 + 0.1 * (this.wave - 1));
+                    this.spawnTimer += lv.every;
                     this.spawnFlock(L);
                 }
-                if (this.phaseTime <= 0) {
-                    if (this.wave < WAVES) {
-                        this.wave++;
-                        this.phase = 'break';
-                        this.phaseTime = BREAK_TIME;
-                        this.showBanner('Wave ' + this.wave + '/' + WAVES, 'Get ready');
-                        sound.play('wave');
-                    } else {
-                        this.phase = 'clear';
-                    }
-                }
+                // Time's up: no new birds, the level ends once the attackers left are gone
+                if (this.phaseTime <= 0) this.phase = 'clear';
             }
         },
 
@@ -1548,22 +2140,16 @@
             if (this.holding && GUNS[this.gun].auto) this.fire(this.holding.x, this.holding.y);
             this.updateWalk(dt, L);
 
-            this.updateWaves(dt, L);
+            this.updatePhase(dt, L);
 
             if (this.phase !== 'clear') {
-                // One gun crate and one life crate in the air at a time
-                if (!this.drops.some(d => d.type === 'gun')) {
-                    this.gunTimer -= dt;
-                    if (this.gunTimer <= 0) {
-                        this.spawnDrop(L, 'gun');
-                        this.gunTimer = rand(14, 20);
-                    }
-                }
-                if (!this.drops.some(d => d.type === 'life')) {
-                    this.lifeTimer -= dt;
-                    if (this.lifeTimer <= 0) {
-                        this.spawnDrop(L, 'life');
-                        this.lifeTimer = rand(12, 18);
+                // One crate of each kind in the air at a time
+                for (const type in DROP_TIMES) {
+                    if (this.drops.some(d => d.type === type)) continue;
+                    this.dropTimers[type] -= dt;
+                    if (this.dropTimers[type] <= 0) {
+                        this.spawnDrop(L, type);
+                        this.dropTimers[type] = rand(...DROP_TIMES[type].every);
                     }
                 }
                 this.doveTimer -= dt;
@@ -1578,7 +2164,7 @@
                 if (d.y >= L.groundY - 14) {
                     d.dead = true;
                     this.popup('Missed', C.white, d.x, d.y - 40, 18);
-                    log(d.type === 'gun' ? 'upgrade lost' : 'life lost');
+                    log(DROP_NAMES[d.type] + ' lost');
                 }
             }
 
@@ -1605,7 +2191,7 @@
             }
 
             for (const s of this.shots) {
-                const crate = this.drops.find(d => !d.dead && segDist(d.x, d.y, s.px, s.py, s.x, s.y) < 22);
+                const crate = this.drops.find(d => !d.dead && segDist(d.x, d.y, s.px, s.py, s.x, s.y) < (d.type === 'gun' ? 28 : 22));
                 if (crate) {
                     s.dead = crate.dead = true;
                     s.volley.hit = true;
@@ -1627,6 +2213,7 @@
                 }
             }
 
+            this.landShrapnel(L);
             for (const b of this.birds) {
                 if (b.dead || b.passing) continue;
                 if ((b.tx - b.bx) * b.vx + (b.ty - b.by) * b.vy > 0) continue;
@@ -1646,21 +2233,24 @@
             this.shots = this.shots.filter(s => !s.dead);
             this.drops = this.drops.filter(d => !d.dead);
 
-            if (!this.over && this.phase === 'clear' && !this.birds.some(b => !b.passing)) this.end(true);
+            if (!this.over && this.phase === 'clear' && !this.birds.some(b => !b.passing)
+                && !this.shrapnel.some(f => f.strike && !f.strike.done)) this.end(true);
         },
 
         fire(x, y) {
             const L = sceneLayout();
-            const pivot = gunPivot(L);
+            const pivot = gunPivot(L, x < L.px);
             this.aim = Math.atan2(y - pivot.y, x - pivot.x);
             if (this.cooldown > 0) return;
             const gun = GUNS[this.gun];
-            this.cooldown = gun.cooldown;
+            const quick = LEVELS[this.level - 1].quickGun && this.gun === this.baseGun();
+            this.cooldown = gun.cooldown * (quick ? QUICK_GUN.cooldown : 1);
+            const speed = gun.speed * (quick ? QUICK_GUN.speed : 1);
             const m = muzzlePos(L, this.aim, this.gun);
             const volley = { alive: gun.pellets, hit: false };
             for (let i = 0; i < gun.pellets; i++) {
-                const a = this.aim + (i - (gun.pellets - 1) / 2) * SPREAD;
-                this.shots.push({ x: m.x, y: m.y, px: m.x, py: m.y, vx: Math.cos(a) * gun.speed, vy: Math.sin(a) * gun.speed, kind: this.gun, volley });
+                const a = this.aim + (i - (gun.pellets - 1) / 2) * (gun.spread || SPREAD);
+                this.shots.push({ x: m.x, y: m.y, px: m.x, py: m.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, kind: this.gun, volley });
             }
             this.shotsFired++;
             this.muzzleFlash = 0.06;
@@ -1698,7 +2288,8 @@
             if (!this.holding || this.holding.id !== id) return;
             this.holding.x = x;
             this.holding.y = y;
-            const pivot = gunPivot(sceneLayout());
+            const L = sceneLayout();
+            const pivot = gunPivot(L, x < L.px);
             this.aim = Math.atan2(y - pivot.y, x - pivot.x);
         },
 
@@ -1736,6 +2327,36 @@
                 line(tx, ty, s.x, s.y);
             }
 
+            for (const g of this.rings) {
+                const k = 1 - g.life / g.total;
+                ctx.globalAlpha = 1 - k;
+                ctx.lineWidth = 10 * (1 - k) + 3;
+                ctx.strokeStyle = g.color;
+                ctx.beginPath();
+                ctx.arc(g.x, g.y, g.r + (g.max - g.r) * Math.sqrt(k), 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            for (const f of this.shrapnel) {
+                const sp = Math.hypot(f.vx, f.vy) || 1;
+                ctx.globalAlpha = f.strike ? 1 : Math.min(1, f.life * 2.5);
+                ctx.strokeStyle = 'rgba(245,158,11,0.6)'; // hot streak behind it
+                ctx.lineWidth = 2;
+                line(f.x - f.vx / sp * 14, f.y - f.vy / sp * 14, f.x, f.y);
+                ctx.save();
+                ctx.translate(f.x, f.y);
+                ctx.rotate(f.rot);
+                ctx.beginPath();
+                ctx.moveTo(-5, -3); ctx.lineTo(4, -4); ctx.lineTo(5, 2); ctx.lineTo(-3, 4);
+                ctx.closePath();
+                ctx.fillStyle = C.metal;
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = INK;
+                ctx.stroke();
+                ctx.restore();
+            }
+            ctx.globalAlpha = 1;
             for (const p of this.poofs) {
                 const k = 1 - p.life / 0.22;
                 ctx.globalAlpha = 1 - k;
@@ -1790,12 +2411,12 @@
         drawHud(L) {
             drawRoundButton(iconRect(0), iconPause);
 
-            // Level, wave and level progress
+            // Level, time left and level progress
             const lx = 70, rightW = 120;
             const barW = Math.max(80, W - lx - rightW - 22);
             text('Level ' + this.level, lx, safeTop + 22, 16, '900', INK, 'left');
-            const waveLabel = this.phase === 'clear' ? 'Last birds!' : 'Wave ' + this.wave + '/' + WAVES;
-            text(waveLabel, lx + barW, safeTop + 22, 12, '800', INK, 'right');
+            const timeLabel = this.phase === 'clear' ? 'Last birds!' : this.secondsLeft() + 's';
+            text(timeLabel, lx + barW, safeTop + 22, 12, '800', INK, 'right');
             drawProgressBar(lx, safeTop + 34, barW, 14, this.progress(), C.red);
 
             // Score with coin
@@ -1870,7 +2491,7 @@
             ctx.beginPath();
             ctx.ellipse(0, -34, 24, 16, 0, Math.PI, 0);
             ctx.closePath();
-            ctx.fillStyle = C.red;
+            ctx.fillStyle = p.type === 'soundBomb' ? '#2563EB' : p.type === 'grenade' ? '#4D7C0F' : C.red;
             ctx.fill();
             ctx.lineWidth = 2.5;
             ctx.stroke();
@@ -1882,16 +2503,30 @@
             ctx.lineWidth = 2;
             ctx.stroke();
 
-            // Crate showing what's inside
+            // Crate showing what's inside. A gun PNG gets a wider crate and fills it.
+            const gunImg = p.type === 'gun' && art('gun_' + p.kind);
+            if (gunImg) {
+                boxO(-29, -12, 58, 32, 6, C.amber, 2.5);
+                boxO(-25, -8, 50, 24, 3, C.cream, 1.5);
+                const w = GUN_ART_BACK + GUNS[p.kind].length;
+                const s = Math.min(54 / w, 30 / GUN_ART_H);
+                ctx.drawImage(gunImg, -w * s / 2, 4 - GUN_ART_H * s / 2, w * s, GUN_ART_H * s);
+                ctx.restore();
+                return;
+            }
             boxO(-19, -10, 38, 26, 5, C.amber, 2.5);
             boxO(-15, -6, 30, 18, 3, C.cream, 1.5);
             if (p.type === 'life') {
                 drawHeart(0, -5, 15, C.red);
+            } else if (p.type === 'soundBomb') {
+                drawSoundBomb(0, 3);
+            } else if (p.type === 'grenade') {
+                drawGrenade(0, 3);
             } else {
                 ctx.save();
                 ctx.translate(-(ARM_LEN + 18) * 0.5, 2);
                 ctx.scale(0.5, 0.5);
-                drawGun(p.kind);
+                drawGunOrArt(p.kind);
                 ctx.restore();
             }
             ctx.restore();
@@ -1944,8 +2579,11 @@
             const ez = r.ezPoints;
             const ezLabel = !r.signedIn ? 'Sign in to earn EZ Points'
                 : ez === null ? 'Checking EZ Points…'
+                : r.dayTotal >= DAILY_EZ_POINT_CAP ? 'Daily cap reached — come back tomorrow'
                 : ez > 0 ? '+' + ez + ' EZ Point' + (ez === 1 ? '' : 's')
-                : 'Beat this month\'s best for EZ Points';
+                    + '  ·  ' + r.dayTotal + '/' + DAILY_EZ_POINT_CAP + ' today'
+                : (COINS_PER_EZ_POINT - r.carryCoins) + ' more coins for an EZ Point'
+                    + (r.carryCoins ? '  ·  ' + r.carryCoins + ' banked' : '');
             text(ezLabel, W / 2, y + 181, 12, '900', ez > 0 ? C.red : C.muted);
 
             // Stat boxes
@@ -2044,7 +2682,7 @@
         if (appBridge) drawRoundButton(iconRect(0), iconBack); // closes the game in the app
         drawRoundButton(iconRectRight(), iconSound);
 
-        const cw = Math.min(340, W - 32), ch = 318;
+        const cw = Math.min(340, W - 32), ch = 376;
         const x = (W - cw) / 2, y = Math.max(ty + 74, Math.min(H * 0.32, H - safeBottom - ch - 70));
         card(x, y, cw, ch, 22, C.white);
 
@@ -2062,26 +2700,26 @@
             text(label, bx + bw / 2, y + 61, 10, '800', C.muted);
         });
 
-        // Level picker
+        // Level picker, two rows of five
         text('LEVELS', x + 20, y + 94, 11, '900', C.muted, 'left');
-        const tgap = 8, tw = (cw - 40 - tgap * 3) / 4, th = 66;
+        const cols = 5, tgap = 8, tw = (cw - 40 - tgap * (cols - 1)) / cols, th = 54;
         const tiles = [];
         for (let i = 0; i < LEVELS.length; i++) {
             const level = i + 1;
-            const tx = x + 20 + i * (tw + tgap), tyy = y + 106;
+            const tx = x + 20 + (i % cols) * (tw + tgap), tyy = y + 106 + Math.floor(i / cols) * (th + tgap);
             const unlocked = stats.isUnlocked(level);
             const selected = level === selectedLevel;
             boxO(tx, tyy, tw, th, 12, !unlocked ? C.track : selected ? C.yellow : C.white, selected ? 3.5 : 2.5);
             if (unlocked) {
-                text(String(level), tx + tw / 2, tyy + 26, 24, '900', INK);
+                text(String(level), tx + tw / 2, tyy + 22, 20, '900', INK);
                 const earned = stats.stars[level] || 0;
-                for (let s = 0; s < 3; s++) drawStar(tx + tw / 2 + (s - 1) * 14, tyy + 50, 6, s < earned);
+                for (let s = 0; s < 3; s++) drawStar(tx + tw / 2 + (s - 1) * 12, tyy + 42, 5, s < earned);
             } else {
-                boxO(tx + tw / 2 - 9, tyy + 28, 18, 14, 3, C.muted, 2);
+                boxO(tx + tw / 2 - 9, tyy + 24, 18, 14, 3, C.muted, 2);
                 ctx.strokeStyle = INK;
                 ctx.lineWidth = 2.5;
                 ctx.beginPath();
-                ctx.arc(tx + tw / 2, tyy + 28, 6, Math.PI, 0);
+                ctx.arc(tx + tw / 2, tyy + 24, 6, Math.PI, 0);
                 ctx.stroke();
             }
             tiles.push({ rect: { x: tx, y: tyy, w: tw, h: th }, level, unlocked });
@@ -2089,12 +2727,12 @@
 
         // Progress toward the next weapon
         const toGo = Math.max(0, NEXT_WEAPON.cost - stats.coins);
-        text('Next weapon: ' + NEXT_WEAPON.name, x + 20, y + 196, 12, '900', INK, 'left');
-        text(toGo > 0 ? toGo + ' coins to go' : 'Ready!', x + cw - 20, y + 196, 11, '800', C.muted, 'right');
-        drawProgressBar(x + 20, y + 208, cw - 40, 10, stats.coins / NEXT_WEAPON.cost, C.yellow);
+        text('Next weapon: ' + NEXT_WEAPON.name, x + 20, y + 254, 12, '900', INK, 'left');
+        text(toGo > 0 ? toGo + ' coins to go' : 'Ready!', x + cw - 20, y + 254, 11, '800', C.muted, 'right');
+        drawProgressBar(x + 20, y + 266, cw - 40, 10, stats.coins / NEXT_WEAPON.cost, C.yellow);
 
         const pulse = 1 + Math.sin(clock * 4) * 0.02;
-        const play = { x: x + 20, y: y + 238, w: cw - 40, h: 58 };
+        const play = { x: x + 20, y: y + 296, w: cw - 40, h: 58 };
         ctx.save();
         ctx.translate(play.x + play.w / 2, play.y + play.h / 2);
         ctx.scale(pulse, pulse);
@@ -2106,7 +2744,35 @@
 
     // MARK: - Navigation
 
+    // Sends the coins earned so far in an unfinished run, so quitting to the menu, restarting or
+    // leaving the app doesn't throw them away. Only the part not already sent goes out, so a run
+    // that is banked and then played on to the end still counts once.
+    function bankRun(reason) {
+        if (screen !== 'game' || game.over) return;
+        const pending = game.score - game.bankedScore;
+        if (pending <= 0) return;
+        game.bankedScore = game.score;
+        if (appBridge) sendToApp('gameOver', { score: pending, level: game.level, won: false, stars: 0 });
+        else creditLocal(pending);
+        log('banked unfinished run', { reason, score: pending });
+    }
+
+    // Browser stand-in for the app's rule: banks coins on this device and says what they earned
+    function creditLocal(score) {
+        const now = new Date();
+        const day = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
+            + '-' + String(now.getDate()).padStart(2, '0');
+        if (stats.day !== day) { stats.day = day; stats.dayPoints = 0; } // carry survives
+        const state = { earnedToday: stats.dayPoints, carry: stats.carry };
+        const ezPoints = ledgerFor(state, score);
+        stats.dayPoints = state.earnedToday;
+        stats.carry = state.carry;
+        stats.save();
+        return { ezPoints, dayTotal: state.earnedToday, carryCoins: state.carry };
+    }
+
     function startGame(level) {
+        bankRun('restart');
         screen = 'game';
         paused = false;
         selectedLevel = level;
@@ -2114,6 +2780,7 @@
     }
 
     function goStart() {
+        bankRun('home');
         screen = 'start';
         paused = false;
         selectedLevel = Math.min(LEVELS.length, Math.max(selectedLevel, 1));
@@ -2189,10 +2856,17 @@
         if (screen === 'game' && !paused && !game.over) game.onUp(x, y, id);
     }
 
+    // Pointer position in canvas coordinates. Measured from the canvas's real spot on screen,
+    // since a host page (a web view, an embedded viewer) can shift or scroll it off 0,0.
+    function toCanvas(e, handler, id) {
+        const r = canvas.getBoundingClientRect();
+        handler(e.clientX - r.left, e.clientY - r.top, id);
+    }
+
     function touches(handler) {
         return e => {
             e.preventDefault(); // also suppresses the emulated mouse events
-            for (const t of e.changedTouches) handler(t.clientX, t.clientY, 'touch' + t.identifier);
+            for (const t of e.changedTouches) toCanvas(t, handler, 'touch' + t.identifier);
         };
     }
 
@@ -2202,9 +2876,9 @@
     canvas.addEventListener('touchcancel', touches(up), { passive: false });
     canvas.addEventListener('touchend', () => sound.unlock()); // iOS only unlocks audio on touchend
 
-    canvas.addEventListener('mousedown', e => down(e.clientX, e.clientY, 'mouse'));
-    window.addEventListener('mousemove', e => move(e.clientX, e.clientY, 'mouse'));
-    window.addEventListener('mouseup', e => up(e.clientX, e.clientY, 'mouse'));
+    canvas.addEventListener('mousedown', e => toCanvas(e, down, 'mouse'));
+    window.addEventListener('mousemove', e => toCanvas(e, move, 'mouse'));
+    window.addEventListener('mouseup', e => toCanvas(e, up, 'mouse'));
 
     // Desktop convenience: Escape pauses
     window.addEventListener('keydown', e => {
@@ -2212,9 +2886,12 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) pause();
+        if (document.hidden) { pause(); bankRun('hidden'); }
         else lastTime = performance.now();
     });
+
+    // The game can be closed without ever reaching the results card
+    window.addEventListener('pagehide', () => bankRun('pagehide'));
 
     // MARK: - Layout & loop
 
@@ -2238,6 +2915,8 @@
     window.myezSetAward = function (award) {
         if (!game.results) return;
         game.results.ezPoints = award.ezPoints || 0;
+        game.results.dayTotal = award.dayTotal || 0;
+        game.results.carryCoins = award.carryCoins || 0;
         game.results.signedIn = award.signedIn !== false;
     };
 

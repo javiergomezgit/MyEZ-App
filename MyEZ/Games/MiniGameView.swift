@@ -60,7 +60,7 @@ private struct GameWebView: UIViewRepresentable {
         guard let award = award, award.id != context.coordinator.sentAwardID else { return }
         context.coordinator.sentAwardID = award.id
         webView.evaluateJavaScript(
-            "window.myezSetAward && window.myezSetAward({ ezPoints: \(award.ezPoints), signedIn: \(award.signedIn) })"
+            "window.myezSetAward && window.myezSetAward({ ezPoints: \(award.ezPoints), dayTotal: \(award.dayTotal), carryCoins: \(award.carryCoins), signedIn: \(award.signedIn) })"
         )
     }
 

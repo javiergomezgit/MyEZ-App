@@ -272,7 +272,7 @@ final class ProfileViewModel: ObservableObject {
     }
 
     // Read-only summary of users/{uid}/gameScores/minigame, written by MiniGameViewModel.
-    // EZ Points replay the award rule in play order: only beating the month's best on a level earns.
+    // EZ Points replay the award rule in play order: coins carry until they convert, capped per day.
     private func loadGameStats() {
         guard !firebaseUID.isEmpty else { return }
         dbRef.child("users").child(firebaseUID).child("gameScores").child(MiniGameViewModel.gameKey)
@@ -284,22 +284,15 @@ final class ProfileViewModel: ObservableObject {
                     return (score, Self.intValue(dict["level"]) ?? 0, Self.intValue(dict["playedAt"]) ?? 0)
                 }.sorted { $0.playedAt < $1.playedAt }
 
-                let monthFormatter = DateFormatter()
-                monthFormatter.dateFormat = "yyyy-MM"
-                var monthBest: [String: Int] = [:] // "yyyy-MM|level" -> best so far
-                var ezPoints = 0
-                for game in played {
-                    let month = monthFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(game.playedAt)))
-                    let key = "\(month)|\(game.level)"
-                    let previousBest = monthBest[key] ?? 0
-                    ezPoints += MiniGameViewModel.ezPoints(for: game.score, previousBest: previousBest)
-                    monthBest[key] = max(previousBest, game.score)
-                }
+                let ledger = MiniGameViewModel.ledger(
+                    for: played.map { (score: $0.score, playedAt: $0.playedAt) },
+                    today: MiniGameViewModel.dayKey(for: Int(Date().timeIntervalSince1970))
+                )
 
                 let stats = GameStats(
                     gamesPlayed: played.count,
                     bestScore: played.map(\.score).max() ?? 0,
-                    ezPoints: ezPoints
+                    ezPoints: ledger.ezPoints
                 )
                 DispatchQueue.main.async { self.gameStats = stats }
             }) { error in

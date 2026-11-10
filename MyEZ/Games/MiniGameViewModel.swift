@@ -7,8 +7,12 @@ import UIKit
 final class MiniGameViewModel: ObservableObject {
     static let gameTitle = "Weekend Warrior"
     static let gameKey = "minigame"
-    // Every 10 game points earn 1 EZ Point. Keep in sync with GAME_POINTS_PER_EZ_POINT in minigame.html.
-    static let gamePointsPerEZPoint = 10
+    // Every 15 coins earn 1 EZ Point. A game's score is its coins, 1:1.
+    // Keep in sync with COINS_PER_EZ_POINT in minigame.html.
+    static let coinsPerEZPoint = 15
+    // The most EZ Points a player can earn from the game in one day. Keep in sync with
+    // DAILY_EZ_POINT_CAP in minigame.html.
+    static let dailyEZPointCap = 100
 
     @Published var errorMessage: String?
     // EZ Points for the last finished game, sent back to the results card. A new id per game.
@@ -17,6 +21,10 @@ final class MiniGameViewModel: ObservableObject {
     struct GameAward: Equatable {
         let id = UUID()
         let ezPoints: Int
+        // EZ Points earned from the game today including this one, never above dailyEZPointCap
+        let dayTotal: Int
+        // Coins banked toward the next EZ Point, so the card can show how many are left
+        let carryCoins: Int
         let signedIn: Bool
     }
 
@@ -67,30 +75,63 @@ final class MiniGameViewModel: ObservableObject {
 
     // MARK: - Firebase
 
-    // Only the part of a score above this month's best on the level earns EZ Points, so replaying
-    // can't farm them: a level's EZ Points for the month add up to floor(best / 10).
-    // Keep in sync with ezPointsFor in minigame.html.
-    static func ezPoints(for score: Int, previousBest: Int) -> Int {
-        max(0, score / gamePointsPerEZPoint - previousBest / gamePointsPerEZPoint)
+    // What every game so far is worth, replayed in play order.
+    struct Ledger: Equatable {
+        let ezPoints: Int   // EZ Points earned in total
+        let earnedToday: Int // of those, the ones earned today
+        let carryCoins: Int  // coins banked toward the next EZ Point
     }
+
+    // Coins are never rounded away: a game's leftover coins stay banked and count toward the next
+    // EZ Point, on this day or any later one. Only the daily cap drops coins — once a day is maxed
+    // out, the rest of that day's coins are spent. Keep in sync with ledgerFor in minigame.html.
+    static func ledger(for games: [(score: Int, playedAt: Int)], today: String) -> Ledger {
+        var carry = 0, total = 0
+        var earnedByDay: [String: Int] = [:]
+        for game in games.sorted(by: { $0.playedAt < $1.playedAt }) {
+            let day = dayKey(for: game.playedAt)
+            let earnedThisDay = earnedByDay[day] ?? 0
+            let available = carry + max(0, game.score)
+            let earned = min(dailyEZPointCap - earnedThisDay, available / coinsPerEZPoint)
+            earnedByDay[day] = earnedThisDay + earned
+            carry = earnedThisDay + earned >= dailyEZPointCap ? 0 : available - earned * coinsPerEZPoint
+            total += earned
+        }
+        return Ledger(ezPoints: total, earnedToday: earnedByDay[today] ?? 0, carryCoins: carry)
+    }
+
+    // 'yyyy-MM-dd' in device time, the day the cap resets on
+    static func dayKey(for timestamp: Int) -> String {
+        dayFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(timestamp)))
+    }
+
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
 
     // users/{uid}/gameScores/{gameKey}/{autoId} = { score, level, playedAt }
     private func recordGame(score: Int, level: Int) {
         guard isSignedIn else {
             print("⚠️ Game finished as a guest; score not saved")
-            award = GameAward(ezPoints: 0, signedIn: false)
+            award = GameAward(ezPoints: 0, dayTotal: 0, carryCoins: 0, signedIn: false)
             return
         }
         let scoresRef = dbRef.child("users").child(firebaseUID).child("gameScores").child(Self.gameKey)
 
-        // Read this month's best for the level before saving, so the new game isn't compared with itself
+        // Read every earlier game before saving, so the new game isn't counted against itself
         scoresRef.observeSingleEvent(of: .value, with: { [weak self] snapshot in
             guard let self = self else { return }
-            let previousBest = self.monthBest(in: snapshot.value as? [String: Any] ?? [:], level: level)
+            let playedAt = Int(Date().timeIntervalSince1970)
+            let today = Self.dayKey(for: playedAt)
+            let earlier = self.playedGames(in: snapshot.value as? [String: Any] ?? [:])
+            let before = Self.ledger(for: earlier, today: today)
+            let after = Self.ledger(for: earlier + [(score: score, playedAt: playedAt)], today: today)
             let entry: [String: Any] = [
                 "score": score,
                 "level": level,
-                "playedAt": Int(Date().timeIntervalSince1970)
+                "playedAt": playedAt
             ]
             let gameRef = scoresRef.childByAutoId()
             gameRef.setValue(entry) { [weak self] error, _ in
@@ -99,12 +140,14 @@ final class MiniGameViewModel: ObservableObject {
                     if let error = error {
                         print("❌ Failed to save game score: \(error.localizedDescription)")
                         self.errorMessage = "Couldn't save your score."
-                        self.award = GameAward(ezPoints: 0, signedIn: true)
+                        self.award = GameAward(ezPoints: 0, dayTotal: before.earnedToday,
+                                               carryCoins: before.carryCoins, signedIn: true)
                         return
                     }
-                    print("✅ Saved game score \(score) (level \(level), month best was \(previousBest))")
-                    let ezPoints = Self.ezPoints(for: score, previousBest: previousBest)
-                    self.award = GameAward(ezPoints: ezPoints, signedIn: true)
+                    let ezPoints = after.ezPoints - before.ezPoints
+                    print("✅ Saved game score \(score) (level \(level), \(after.carryCoins) coins banked)")
+                    self.award = GameAward(ezPoints: ezPoints, dayTotal: after.earnedToday,
+                                           carryCoins: after.carryCoins, signedIn: true)
                     self.awardPoints(ezPoints, score: score, gameID: gameRef.key ?? UUID().uuidString)
                 }
             }
@@ -112,21 +155,17 @@ final class MiniGameViewModel: ObservableObject {
             print("❌ Failed to read game scores: \(error.localizedDescription)")
             DispatchQueue.main.async {
                 self?.errorMessage = "Couldn't save your score."
-                self?.award = GameAward(ezPoints: 0, signedIn: true)
+                self?.award = GameAward(ezPoints: 0, dayTotal: 0, carryCoins: 0, signedIn: true)
             }
         }
     }
 
-    // Best score on the level among games played this calendar month (device time, like the leaderboard key)
-    private func monthBest(in games: [String: Any], level: Int) -> Int {
-        guard let monthStart = Calendar.current.dateInterval(of: .month, for: Date())?.start else { return 0 }
-        let since = Int(monthStart.timeIntervalSince1970)
-        return games.values.compactMap { value -> Int? in
-            guard let dict = value as? [String: Any],
-                  intFromAny(dict["level"]) == level,
-                  intFromAny(dict["playedAt"]) >= since else { return nil }
-            return intFromAny(dict["score"])
-        }.max() ?? 0
+    // Every saved game as (score, playedAt), the input the ledger replays
+    private func playedGames(in games: [String: Any]) -> [(score: Int, playedAt: Int)] {
+        games.values.compactMap { value in
+            guard let dict = value as? [String: Any] else { return nil }
+            return (score: intFromAny(dict["score"]), playedAt: intFromAny(dict["playedAt"]))
+        }
     }
 
     // Records the EZ Points: a pointTransactions entry plus the monthly leaderboard, the same
@@ -153,7 +192,7 @@ final class MiniGameViewModel: ObservableObject {
                 let monthKey = formatter.string(from: Date())
                 self.dbRef.child("leaderboards").child(monthKey).child(self.firebaseUID).child("score")
                     .setValue(ServerValue.increment(NSNumber(value: ezPoints)))
-                print("✅ Awarded \(ezPoints) EZ Points for game score \(score)")
+                print("✅ Awarded \(ezPoints) EZ Points for game score \(score) (cap \(Self.dailyEZPointCap)/day)")
             }
     }
 
