@@ -5,6 +5,8 @@ MyEZ/Security/GoogleService-Info.plist
 .claude
 PROJECT.md
 CLAUDE.md
+.DS_Store
+*.xcuserstate
 ```
 Pods/Firebase/CoreOnly/Sources/Firebase.h
 Pods/Firebase/CoreOnly/Sources/module.modulemap
