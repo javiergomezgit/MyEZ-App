@@ -1657,9 +1657,12 @@
     // DROP_SPEEDUP of them on the last level, so the help keeps pace with the birds. It scales the
     // grenade too: at the top levels clearing the sky is worth the one health it costs.
     const DROP_SPEEDUP = 0.55;
-    function dropScale(level) {
+    // The grenade is the only crate that can cost the slide health, so it stops speeding up
+    // once it reaches this — which the curve does on level 7 — and holds there to the end.
+    const DROP_FLOOR = { grenade: 0.7 };
+    function dropScale(level, type) {
         const t = (clamp(level, 1, LEVELS.length) - 1) / (LEVELS.length - 1);
-        return 1 + (DROP_SPEEDUP - 1) * t;
+        return Math.max(1 + (DROP_SPEEDUP - 1) * t, DROP_FLOOR[type] || 0);
     }
     const DROP_NAMES = { gun: 'upgrade', life: 'life', soundBomb: 'sound bomb', grenade: 'grenade' };
     const SHRAPNEL = 22;        // fragments the grenade throws every which way
@@ -1724,8 +1727,8 @@
             this.playerX = null;
             this.doveTimer = rand(1.5, 3);
             this.dropTimers = {};
-            const drops = dropScale(level);
-            for (const type in DROP_TIMES) this.dropTimers[type] = rand(...DROP_TIMES[type].first) * drops;
+            for (const type in DROP_TIMES)
+                this.dropTimers[type] = rand(...DROP_TIMES[type].first) * dropScale(level, type);
             this.rings = []; // blast waves from bombs
             this.shrapnel = []; // grenade fragments
             this.t = 0;
@@ -2162,7 +2165,7 @@
                     this.dropTimers[type] -= dt;
                     if (this.dropTimers[type] <= 0) {
                         this.spawnDrop(L, type);
-                        this.dropTimers[type] = rand(...DROP_TIMES[type].every) * dropScale(this.level);
+                        this.dropTimers[type] = rand(...DROP_TIMES[type].every) * dropScale(this.level, type);
                     }
                 }
                 if (this.level <= DOVE_LAST_LEVEL) {
