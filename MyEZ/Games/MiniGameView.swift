@@ -18,6 +18,15 @@ struct MiniGameView: View {
         }
         .ignoresSafeArea()
         .statusBarHidden()
+        // A failed save used to be silent: the card fell back to the pre-game ledger and read
+        // as a real (wrong) result. Say so instead.
+        .alert("Score Not Saved",
+               isPresented: Binding(get: { viewModel.errorMessage != nil },
+                                    set: { if !$0 { viewModel.errorMessage = nil } })) {
+            Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
     }
 }
 
