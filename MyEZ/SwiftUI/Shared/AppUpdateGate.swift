@@ -47,8 +47,9 @@ final class AppUpdateViewModel: ObservableObject {
                 self.updateRequired = blocked
             }
         } withCancel: { [weak self] error in
-            // Unreadable config must never lock anyone out
-            print("❌ Update config unreadable: \(error.localizedDescription)")
+            // Expected for guests while appConfig has no public read rule: the gate simply stays
+            // off. Unreadable config must never lock anyone out.
+            print("⚠️ Update config unreadable, gate off: \(error.localizedDescription)")
             DispatchQueue.main.async { self?.updateRequired = false }
         }
     }
