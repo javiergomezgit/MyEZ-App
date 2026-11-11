@@ -11,7 +11,7 @@ This `GameArt/` folder only holds templates. It isn't part of the app.
 
 | File in `MyEZ/Games/` | PNG size (px) | In game (pt) | Template |
 |---|---|---|---|
-| `ww-slide.png` | 780 × 1020 | 260 × 340 | `ww-slide-template.png` |
+| `ww-slide.png` | 1020 × 1334 | 340 × 445 | `ww-slide-template.png` |
 | `ww-avatar.png` | 132 × 252 | 44 × 84 | `ww-avatar-template.png` |
 | `ww-gun-pistol.png` | 90 × 90 | 30 × 30 | `ww-gun-pistol-template.png` |
 | `ww-gun-rifle.png` | 114 × 90 | 38 × 30 | `ww-gun-rifle-template.png` |
@@ -69,3 +69,19 @@ very different, the flash won't match it.
 Set `ART.background` in `minigame.html` to a file name, for example
 `'ww-background.png'`. It's stretched to fill the whole screen (1290 × 2796 px fits an
 iPhone Pro Max) and replaces all 10 level themes. Clouds still drift over it.
+
+## After re-exporting the slide
+
+The game crops the slide out of its PNG by hard-coded pixel bounds, so a
+re-export that moves or resizes the drawing will render cut or stretched until
+those bounds are updated. Measure the new file and paste the three lines it
+prints over their twins in `MyEZ/Games/minigame.html`:
+
+```bash
+python3 GameArt/measure_slide.py MyEZ/Games/ww-slide.png
+```
+
+It also reports the upscale factor. The slide is drawn up to 340pt wide, which
+is 1020px on a 3x screen, so the **drawing itself** wants to be about 1020px
+across. Canvas size alone doesn't help: empty margin around the art is wasted
+resolution and shows up as a soft slide.
