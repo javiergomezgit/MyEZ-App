@@ -116,10 +116,10 @@
     // drawing sits inside the PNG (px). EDGE is its right-hand outline, the part birds hit
     // (crest, lane walls and palm, not the pool), as fractions of BOX's width at 41 evenly
     // spaced heights, top to bottom. EXIT is where the lane meets the pool.
-    const SLIDE_ART_BOX = { x: 1, y: 404, w: 757, h: 616 };
-    const SLIDE_ART_EDGE = [0.225, 0.284, 0.318, 0.341, 0.359, 0.37, 0.375, 0.374, 0.363, 0.209,
-        0.218, 0.258, 0.284, 0.295, 0.3, 0.309, 0.329, 0.339, 0.346, 0.583, 0.604, 0.6, 0.594,
-        0.602, 0.605, 0.604, 0.568, 0.668, 0.694, 0.704, 0.711, 0.723, 0.733, 0.733, 0.733,
+    const SLIDE_ART_BOX = { x: 0, y: 433, w: 619, h: 586 };
+    const SLIDE_ART_EDGE = [0.21, 0.282, 0.314, 0.338, 0.356, 0.369, 0.374, 0.374, 0.361, 0.209,
+        0.215, 0.252, 0.283, 0.294, 0.299, 0.306, 0.327, 0.34, 0.345, 0.581, 0.604, 0.595, 0.595,
+        0.604, 0.605, 0.602, 0.568, 0.665, 0.694, 0.704, 0.711, 0.723, 0.733, 0.733, 0.733,
         0.733, 0.733, 0.733, 0.733, 0.733, 0.733];
     const SLIDE_ART_EXIT = 0.733;
     // ww-avatar.png's right shoulder, in pt from the middle of its feet, and the colors the
@@ -1640,6 +1640,10 @@
     const PASSING_SHARE = 0.15; // extra birds per attacker that just fly by and never hit the slide
 
     const DOVE_EVERY = [2.5, 4.5]; // s
+    // Doves stop appearing above this level. From level 9 on the sky is dense enough and the
+    // shotgun's spread wide enough that hitting one is luck, not carelessness — and a dove
+    // costs a point, so they were quietly eating whole runs at the top levels.
+    const DOVE_LAST_LEVEL = 8;
     // Crates: seconds before the first one, then between one and the next. One of each kind
     // in the air at a time. sound bomb: shooting it kills every bird on screen (doves are spared).
     // grenade: also kills every bird, but its fragments cost the slide one health.
@@ -2152,10 +2156,12 @@
                         this.dropTimers[type] = rand(...DROP_TIMES[type].every);
                     }
                 }
-                this.doveTimer -= dt;
-                if (this.doveTimer <= 0) {
-                    this.spawnDove(L);
-                    this.doveTimer = rand(DOVE_EVERY[0], DOVE_EVERY[1]);
+                if (this.level <= DOVE_LAST_LEVEL) {
+                    this.doveTimer -= dt;
+                    if (this.doveTimer <= 0) {
+                        this.spawnDove(L);
+                        this.doveTimer = rand(DOVE_EVERY[0], DOVE_EVERY[1]);
+                    }
                 }
             }
 
@@ -2748,7 +2754,9 @@
     // leaving the app doesn't throw them away. Only the part not already sent goes out, so a run
     // that is banked and then played on to the end still counts once.
     function bankRun(reason) {
-        if (screen !== 'game' || game.over) return;
+        // Guard on results, not on `over`: the run is over for 0.9s of death animation before
+        // showResults sends anything, and leaving in that window used to lose the whole run.
+        if (screen !== 'game' || game.results) return;
         const pending = game.score - game.bankedScore;
         if (pending <= 0) return;
         game.bankedScore = game.score;
