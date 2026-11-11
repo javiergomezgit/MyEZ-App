@@ -2915,20 +2915,34 @@
 
     // MARK: - Layout & loop
 
+    // What the canvas was last built for, so resize() can tell a real change from a repeat call
+    let builtW = 0, builtH = 0, builtDpr = 0, builtTop = -1, builtBottom = -1;
+
     function resize() {
-        dpr = window.devicePixelRatio || 1;
-        W = window.innerWidth;
-        H = window.innerHeight;
+        const w = window.innerWidth, h = window.innerHeight, d = window.devicePixelRatio || 1;
+        // A host web view can report no size at all until it has been laid out. Building for that
+        // leaves a 0-wide canvas that never recovers, so wait for a real one.
+        if (w < 1 || h < 1) return;
+        // env() can report 0 inside the app's WKWebView, so the app also sends the real insets
+        const cs = getComputedStyle(safeProbe);
+        const top = Math.max(parseFloat(cs.paddingTop) || 0, appSafeTop);
+        const bottom = Math.max(parseFloat(cs.paddingBottom) || 0, appSafeBottom);
+        if (w === builtW && h === builtH && d === builtDpr && top === builtTop && bottom === builtBottom) return;
+        builtW = w; builtH = h; builtDpr = d; builtTop = top; builtBottom = bottom;
+        W = w; H = h; dpr = d; safeTop = top; safeBottom = bottom;
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         canvas.style.width = W + 'px';
         canvas.style.height = H + 'px';
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        // env() can report 0 inside the app's WKWebView, so the app also sends the real insets
-        const cs = getComputedStyle(safeProbe);
-        safeTop = Math.max(parseFloat(cs.paddingTop) || 0, appSafeTop);
-        safeBottom = Math.max(parseFloat(cs.paddingBottom) || 0, appSafeBottom);
         buildBackground();
+    }
+
+    // True when the canvas no longer matches the viewport: the game is being drawn at one size
+    // and stretched to another, which reads as a soft, low-resolution picture.
+    function sizeIsStale() {
+        const w = window.innerWidth, h = window.innerHeight;
+        return w >= 1 && h >= 1 && (w !== builtW || h !== builtH || (window.devicePixelRatio || 1) !== builtDpr);
     }
 
     // The app's answer to 'gameOver': EZ Points earned for that game, or signedIn false for guests
@@ -2951,6 +2965,8 @@
         const dt = Math.min((now - lastTime) / 1000, 1 / 30);
         lastTime = now;
         clock += dt;
+        // Last resort: whatever the host did with the web view, never keep drawing at a stale size
+        if (sizeIsStale()) resize();
         if (screen === 'game') {
             if (!paused) game.update(dt);
             game.draw();
@@ -2964,6 +2980,10 @@
 
     window.addEventListener('resize', resize);
     window.addEventListener('orientationchange', () => setTimeout(resize, 100));
+    // A web view that is resized by its host (a phone app's window on an iPad, a split view, the
+    // first layout pass arriving after this script ran) does not reliably fire window 'resize'.
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(document.documentElement);
 
     resize();
     log('menu load');
