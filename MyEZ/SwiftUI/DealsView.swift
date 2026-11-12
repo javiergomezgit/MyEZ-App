@@ -698,7 +698,9 @@ final class DealsViewModel: ObservableObject {
                         : lhs.sort < rhs.sort
                 }
             DispatchQueue.main.async {
-                self.deals = Array(items.prefix(5))
+                // Every published item is shown. This used to be capped at 5, which silently hid
+                // the sixth deal onwards with no error and no sign of it from the admin side.
+                self.deals = items
                 self.errorMessage = items.isEmpty ? "No items found." : nil
                 self.isLoading = false
             }

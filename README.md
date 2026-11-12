@@ -20,7 +20,7 @@ https://myez-odooapi-production.up.railway.app
 
 | Layer | Technology |
 |---|---|
-| iOS App | Swift, UIKit |
+| iOS App | Swift, SwiftUI (UIKit app delegate, a few legacy view controllers) |
 | API Middleware | FastAPI on Railway |
 | ERP | Odoo 19 — ezinflatables.odoo.com |
 | Realtime Database | Firebase Realtime Database |
@@ -64,7 +64,7 @@ open MyEZ.xcworkspace
 | LoginView | Firebase Auth email/password login + signup |
 | ProfileView | Reads from Firebase — name, rank, owned weight, company |
 | MyEZView | Virtual warehouse — owned units grid with Dropbox images |
-| DealsView | Reads `dealsLinks` node, filters expired, sorts by `sort` |
+| DealsView | Reads `dealsLinks` node, sorts by `sort`. Does **not** filter expired |
 | LeaderboardView | Top customers ranked by weight, personal placement row |
 | GamificationView | Tier progress, distance to next tier, rank badge |
 | DownloadUnitSheet | Fetches Dropbox link per SKU — manual + photo downloads |
@@ -115,7 +115,17 @@ dealsLinks/
 
 rank_cache/
   {partner_id}: string             — rank tier name
+
+appConfig/
+  ios/
+    minimumVersion: string          — forced-update gate; absent means no gate
+    message: string                 — optional copy for the update screen
+    appStoreURL: string             — optional; the Update Now button's target
 ```
+
+> `appConfig` does not exist yet. Creating it arms the forced-update gate, which
+> blocks every build older than `minimumVersion`. It also needs a public read
+> rule — without one, guests can't read it and the gate silently never fires.
 
 ---
 
@@ -156,7 +166,7 @@ rank_cache/
 | Reading an article | 10 pts |
 | Daily login streak | 5 pts |
 | Tapping a deal | 5 pts |
-| Weekend Warrior mini-game | 1 pt per 10 coins, max 100 pts/day |
+| Weekend Warrior mini-game | 1 pt per 15 coins, max 100 pts/day |
 
 ---
 
@@ -168,7 +178,7 @@ not hosted, so changing the game requires a new App Store submission.
 
 **Award rule**
 
-- 10 coins = 1 EZ Point
+- 15 coins = 1 EZ Point
 - Capped at 100 EZ Points per day
 - Leftover coins bank and carry indefinitely until they convert — nothing is
   rounded away
