@@ -187,6 +187,12 @@ struct DealsView: View {
     }
 
     private func handleAction(for deal: DealsViewModel.DealItem) {
+        // The card disables its own button, but every other entry point is guarded here too:
+        // an expired deal must never reach checkout or a discount code.
+        guard !deal.isExpired else {
+            print("⚠️ Ignored action on expired deal \(deal.name)")
+            return
+        }
         switch deal.normalizedActionType {
         case "go_to", "go_to_link":
             guard let url = URL(string: deal.actionValue) else { return }
@@ -427,9 +433,12 @@ private struct DealCard: View {
             HStack(spacing: 12) {
                 Button(action: action) {
                     HStack(spacing: 6) {
-                        Text(deal.buttonTitle)
+                        Text(deal.isExpired ? "Expired" : deal.buttonTitle)
                             .font(.system(size: 15, weight: .semibold))
-                        if deal.normalizedActionType == "go_to", let emoji = deal.emoji {
+                        if deal.isExpired {
+                            Image(systemName: "clock.badge.xmark")
+                                .font(.system(size: 13, weight: .bold))
+                        } else if deal.normalizedActionType == "go_to", let emoji = deal.emoji {
                             Text(emoji)
                                 .font(.system(size: 15))
                         } else {
@@ -437,22 +446,31 @@ private struct DealCard: View {
                                 .font(.system(size: 13, weight: .bold))
                         }
                     }
-                    .foregroundColor(.white)
+                    .foregroundColor(deal.isExpired ? AppColors.textMuted : .white)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 13)
                     .frame(maxWidth: .infinity)
                     .background(
                         LinearGradient(
-                            colors: deal.isPointsActivity
-                                ? [AppColors.buttonBlueStart, AppColors.buttonBlueEnd]
-                                : [AppColors.buttonRedStart, AppColors.buttonRedEnd],
+                            colors: deal.isExpired
+                                ? [AppColors.surfaceSecondary, AppColors.surfaceSecondary]
+                                : deal.isPointsActivity
+                                    ? [AppColors.buttonBlueStart, AppColors.buttonBlueEnd]
+                                    : [AppColors.buttonRedStart, AppColors.buttonRedEnd],
                             startPoint: .leading,
                             endPoint: .trailing
                         ),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                     )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(AppColors.borderSubtle, lineWidth: deal.isExpired ? 1 : 0)
+                    )
                 }
                 .buttonStyle(.plain)
+                // An expired offer must not reach checkout. The label alone used to say it was
+                // over while the button still worked.
+                .disabled(deal.isExpired)
 
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -671,6 +689,12 @@ final class DealsViewModel: ObservableObject {
         var isExpiringSoon: Bool {
             guard let date = expiresAt else { return false }
             return date.timeIntervalSince(Date()) < 3 * 86400
+        }
+
+        /// A deal past its expiry date. Items with no `expiresAt` never expire.
+        var isExpired: Bool {
+            guard let date = expiresAt else { return false }
+            return date <= Date()
         }
     }
 
