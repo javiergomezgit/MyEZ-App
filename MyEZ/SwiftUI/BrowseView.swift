@@ -14,6 +14,10 @@ struct BrowseView: View {
     /// Height of the browser's own back-button strip, below the status bar.
     static let browserBarHeight: CGFloat = 36
 
+    /// Pulls the toolbar up into the bottom of the status bar area. Tightens the chrome without
+    /// crowding the clock, and the reserved scroll inset below is reduced to match.
+    static let browserBarTopLift: CGFloat = 6
+
     /// The tab's starting page, remembered so Home can return to it without re-reading Firebase.
     @State private var homeURL: URL?
 
@@ -96,6 +100,7 @@ struct BrowseView: View {
                 .padding(.horizontal, 2)
             }
             .frame(height: Self.browserBarHeight)
+            .padding(.top, -Self.browserBarTopLift)
             .background(AppColors.accentRed.ignoresSafeArea(edges: .top))
         }
         .background(AppColors.dark.ignoresSafeArea())
@@ -121,9 +126,10 @@ private struct BrowserBarButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundColor(.white.opacity(enabled ? 1 : 0.4))
-                .frame(width: 40, height: BrowseView.browserBarHeight)
+                // 44pt wide keeps Apple's minimum target width on a bar that is only 36pt tall.
+                .frame(width: 44, height: BrowseView.browserBarHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -319,7 +325,7 @@ struct AuthenticatedBrowserContainer: UIViewControllerRepresentable {
             blockCheckoutNavigation: false
         )
         vc.bottomChromeHeight = CustomTabBar.barHeight
-        vc.topChromeHeight = BrowseView.browserBarHeight
+        vc.topChromeHeight = BrowseView.browserBarHeight - BrowseView.browserBarTopLift
         vc.onNavigationStateChange = { [controller] back, forward in
             DispatchQueue.main.async {
                 controller.canGoBack = back
