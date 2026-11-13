@@ -3,6 +3,18 @@
 Everything below was read out of this project on 2026-11-13, not from memory. Where a value
 is a guess or needs checking in App Store Connect, it says so.
 
+Every action in this file is tracked in Notion under **Power / MyEZ App / MyEZ Tasks**:
+
+| Ticket | Covers |
+|---|---|
+| [Release 1.1.0 — App Store submission](https://app.notion.com/p/417bd276a092819b974cefcb5755492b) | the umbrella checklist, demo account, screenshots, name mismatch |
+| [Add PrivacyInfo.xcprivacy (ITMS-91053)](https://app.notion.com/p/417bd276a092819aa8a4f37360b82039) | section 2.1 |
+| [Info.plist — microphone string, encryption exempt](https://app.notion.com/p/417bd276a092810b9071d5dd23cb51db) | sections 2.2 and 4 |
+| [Privacy policy does not cover the app](https://app.notion.com/p/417bd276a09281ef9b28e177c8cdaeeb) | section 5 |
+| [Age rating — unrestricted web access](https://app.notion.com/p/417bd276a09281d89d6ee9fcfcef0750) | section 6 |
+| [Device-only tests: call_now and the mail sheet](https://app.notion.com/p/417bd276a0928137a0d9de8a40bbcf54) | section 9 |
+| [Deal says 15% off, cart shows 20%](https://app.notion.com/p/417bd276a092810188dfe48c311ebf69) | section 9 |
+
 ---
 
 ## 1. Build identity
@@ -194,7 +206,8 @@ Deals, Points, the mini-game, and the rank/leaderboard screen.
 
 ## 9. Known gaps at submission time
 
-From `TESTING-BACKLOG.md` — none are blockers, but you should know what has not been proven:
+None are blockers, but you should know what has not been proven. These were migrated from
+`TESTING-BACKLOG.md` into Notion on 2026-11-13, and that file is gone:
 
 - **`call_now` deals are untested.** `tel://` is a no-op in the simulator; never verified on a device.
 - **The mail sheet fix is untested.** `canSendMail()` is false in the simulator.

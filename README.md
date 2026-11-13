@@ -302,11 +302,25 @@ host. Purchases auto-trigger Firebase updates and gamification.
 
 ## Active Backlog
 
+Tracked in Notion (Power / MyEZ App / MyEZ Tasks). The short version as of
+2026-11-13, while 1.1.0 is being prepared for the App Store:
+
 | Task | Priority |
 |---|---|
+| Demo account for App Review — every Firebase tab is gated, so a reviewer sees four locked tabs without one | Critical |
+| `PrivacyInfo.xcprivacy` missing from the app target (ITMS-91053) | High |
+| Privacy policy covers the Shopify store, not the app's own data collection | High |
+| Firebase email enumeration protection still off | High |
 | Invoice email system (Gmail API) | High |
+| Auth email custom domain still `NOT_STARTED`, Hotmail filters the mail | High |
+| A deal advertises 15% off; the cart shows 20% | Medium |
+| Age rating — the embedded browser is unrestricted, which means 17+ unless it is fenced in | Medium |
 | Cloud Run sync job documentation | Medium |
-| WebView browser margins | Low |
+
+**Done since the last update:** the in-app browser's missing margins and missing
+back button. 1.1.0 adds content insets plus a red toolbar with back, forward and
+home. Submission material is in `APP-STORE-SUBMISSION.md` and
+`APP-STORE-LISTING.md`.
 
 ---
 
