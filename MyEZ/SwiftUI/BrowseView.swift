@@ -5,18 +5,29 @@ struct BrowseView: View {
     @StateObject private var browserController = BrowserController()
     @EnvironmentObject private var appState: AppState
 
+    /// Set once this tab has navigated somewhere deliberately. `loadBrowseURL` reads the store
+    /// home from Firebase asynchronously, so without this it lands *after* a deal link opened
+    /// while the read was in flight and replaces it — the user taps a deal and is bounced to the
+    /// store home a beat later.
+    @State private var hasNavigated = false
+
     private func drainPendingURL() {
         guard let url = appState.pendingBrowseURL else { return }
+        hasNavigated = true
         browserController.navigate(to: url)
         appState.pendingBrowseURL = nil
     }
 
     private func loadBrowseURL() {
+        guard !hasNavigated else { return }
         Database.database().reference().child("general_urls").child("browse_url")
             .observeSingleEvent(of: .value) { snapshot in
                 guard let urlString = snapshot.value as? String,
                       let url = URL(string: urlString) else { return }
                 DispatchQueue.main.async {
+                    // Re-checked here: a deal may have opened while the read was in flight.
+                    guard !hasNavigated else { return }
+                    hasNavigated = true
                     browserController.navigate(to: url)
                 }
             }
@@ -41,8 +52,8 @@ struct BrowseView: View {
         .background(AppColors.dark.ignoresSafeArea())
         .navigationBarHidden(true)
         .onAppear {
-            loadBrowseURL()
             drainPendingURL()
+            loadBrowseURL()
         }
         .onChange(of: appState.pendingBrowseURL) { _, url in
             guard url != nil else { return }
