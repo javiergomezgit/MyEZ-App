@@ -187,6 +187,12 @@ struct DealsView: View {
     }
 
     private func handleAction(for deal: DealsViewModel.DealItem) {
+        // One line per tap, so a console paste is enough to tell what a card actually did.
+        // Every `return` below logs its reason: a silent return is how a dud deal used to
+        // vanish without trace.
+        print("👆 TAP '\(deal.name)' [id=\(deal.id)] type=\(deal.normalizedActionType) " +
+              "score=\(deal.score) expires=\(deal.expiryLabel ?? "never") value=\(deal.actionValue)")
+
         // The card disables its own button, but every other entry point is guarded here too:
         // an expired deal must never reach checkout or a discount code.
         guard !deal.isExpired else {
@@ -195,7 +201,11 @@ struct DealsView: View {
         }
         switch deal.normalizedActionType {
         case "go_to", "go_to_link":
-            guard let url = URL(string: deal.actionValue) else { return }
+            guard let url = URL(string: deal.actionValue) else {
+                print("❌ go_to: actionValue is not a URL — \(deal.actionValue)")
+                return
+            }
+            print("✅ go_to -> \(url.absoluteString)")
             appState.pendingBrowseURL = url
             appState.selectedTab = .browse
 
@@ -204,41 +214,61 @@ struct DealsView: View {
 
         case "call_now":
             let digits = deal.actionValue.filter(\.isNumber)
-            guard !digits.isEmpty, let url = URL(string: "tel://\(digits)") else { return }
+            guard !digits.isEmpty, let url = URL(string: "tel://\(digits)") else {
+                print("❌ call_now: no usable digits in \(deal.actionValue)")
+                return
+            }
+            print("✅ call_now -> \(url.absoluteString) (silent no-op in the simulator)")
             UIApplication.shared.open(url)
 
         case "email_now":
-            guard let topVC = UIApplication.shared.topMostViewController() else { return }
+            guard let topVC = UIApplication.shared.topMostViewController() else {
+                print("❌ email_now: no view controller to present from")
+                return
+            }
+            print("✅ email_now -> \(deal.actionValue)")
             EmailSender.shared.presentEmailSender(from: topVC, to: [deal.actionValue],
                                       subject: "MyEZ – \(deal.name)", body: "")
 
         case "text_now":
             let digits = deal.actionValue.filter(\.isNumber)
-            guard !digits.isEmpty, let url = URL(string: "sms:\(digits)") else { return }
+            guard !digits.isEmpty, let url = URL(string: "sms:\(digits)") else {
+                print("❌ text_now: no usable digits in \(deal.actionValue)")
+                return
+            }
+            print("✅ text_now -> \(url.absoluteString)")
             UIApplication.shared.open(url)
 
         case "blog_reading":
             let raw = deal.actionValue.trimmingCharacters(in: .whitespacesAndNewlines)
             let urlString = raw.hasPrefix("http") ? raw : "https://\(raw)"
-            guard let url = URL(string: urlString) else { return }
+            guard let url = URL(string: urlString) else {
+                print("❌ blog_reading: not a URL — \(raw)")
+                return
+            }
+            print("✅ blog_reading -> \(url.absoluteString)")
             blogItem = IdentifiableURL(url: url)
             recordActivity(for: deal)
 
         case "buy_product":
+            print("✅ buy_product -> \(deal.actionValue)")
             appState.pendingPointsDealID = deal.id
             openBuyProduct(deal: deal)
 
         case "post_sharing":
+            print("✅ post_sharing — opening share sheet")
             sharePost(deal: deal)
 
         case "social_sharing":
+            print("✅ social_sharing — opening share sheet")
             shareSocial(deal: deal)
 
         case "share_anything":
+            print("✅ share_anything — opening share sheet")
             shareAnything(deal: deal)
 
         default:
-            break
+            print("❌ Unknown actionType '\(deal.actionType)' — card does nothing")
         }
     }
 
@@ -268,8 +298,15 @@ struct DealsView: View {
             popover.sourceRect = CGRect(x: topVC.view.bounds.midX, y: topVC.view.bounds.midY, width: 0, height: 0)
             popover.permittedArrowDirections = []
         }
-        ac.completionWithItemsHandler = { _, completed, _, _ in
-            guard completed else { return }
+        ac.completionWithItemsHandler = { activity, completed, _, error in
+            if let error {
+                print("❌ Share failed: \(error.localizedDescription)")
+            }
+            guard completed else {
+                print("⚠️ Share cancelled — no points awarded for '\(deal.name)'")
+                return
+            }
+            print("✅ Shared via \(activity?.rawValue ?? "unknown") — recording \(deal.score) pts")
             recordActivity(for: deal)
         }
         topVC.present(ac, animated: true)
@@ -281,11 +318,18 @@ struct DealsView: View {
     private func openAddToCart(deal: DealsViewModel.DealItem) {
         let raw = deal.actionValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let urlString = raw.hasPrefix("http") ? raw : "https://\(raw)"
-        guard var comps = URLComponents(string: urlString) else { return }
+        guard var comps = URLComponents(string: urlString) else {
+            print("❌ add_to_cart: not a URL — \(raw)")
+            return
+        }
         var items = comps.queryItems ?? []
         items.append(URLQueryItem(name: "autoAddToCart", value: "1"))
         comps.queryItems = items
-        guard let finalURL = comps.url else { return }
+        guard let finalURL = comps.url else {
+            print("❌ add_to_cart: could not build URL from \(urlString)")
+            return
+        }
+        print("✅ add_to_cart -> \(finalURL.absoluteString)")
         DispatchQueue.main.async {
             appState.pendingBrowseURL = finalURL
             appState.selectedTab = .browse
@@ -336,7 +380,10 @@ struct DealsView: View {
 
     private func recordActivity(for deal: DealsViewModel.DealItem) {
         let uid = UserDefaults.standard.string(forKey: "firebaseUID") ?? ""
-        guard !uid.isEmpty else { return }
+        guard !uid.isEmpty else {
+            print("❌ No firebaseUID — points NOT recorded for '\(deal.name)'")
+            return
+        }
 
         let db = Database.database().reference()
         let transactionRef = db.child("users").child(uid)
@@ -344,7 +391,10 @@ struct DealsView: View {
 
         // Only record once — if the activity ID already exists, skip
         transactionRef.observeSingleEvent(of: .value) { snapshot in
-            guard !snapshot.exists() else { return }
+            guard !snapshot.exists() else {
+                print("⚠️ '\(deal.name)' already recorded — no points awarded (this is correct)")
+                return
+            }
 
             let data: [String: Any] = [
                 "doneDate": Date().timeIntervalSince1970,
@@ -352,8 +402,12 @@ struct DealsView: View {
                 "type": deal.actionType
             ]
             transactionRef.setValue(data)
+            print("✅ Recorded pointTransactions/\(deal.id) — score \(deal.score)")
 
-            guard deal.score > 0 else { return }
+            guard deal.score > 0 else {
+                print("ℹ️ '\(deal.name)' has score 0 — leaderboard not touched")
+                return
+            }
 
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyy-MM"
@@ -361,6 +415,7 @@ struct DealsView: View {
 
             db.child("leaderboards").child(monthKey).child(uid).child("score")
                 .setValue(ServerValue.increment(NSNumber(value: deal.score)))
+            print("✅ Leaderboard \(monthKey) +\(deal.score)")
         }
     }
 }
