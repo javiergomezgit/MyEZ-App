@@ -107,8 +107,7 @@ struct ContactView: View {
         Device: \(UIDevice.current.model)
         ---
         """
-        let sender = EmailSender()
-        sender.presentEmailSender(from: topVC, to: [email], subject: "MyEZ App Contact", body: body)
+        EmailSender.shared.presentEmailSender(from: topVC, to: [email], subject: "MyEZ App Contact", body: body)
     }
 
     private func callUs() {

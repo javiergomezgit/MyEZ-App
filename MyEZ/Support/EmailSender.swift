@@ -9,7 +9,15 @@
 import MessageUI
 
 final class EmailSender: NSObject, MFMailComposeViewControllerDelegate {
-    
+    /// `MFMailComposeViewController.mailComposeDelegate` is a **weak** reference. A sender created
+    /// as a local (`let sender = EmailSender()`) deallocates the moment the presenting function
+    /// returns, the delegate goes nil, and `mailComposeController(_:didFinishWith:)` never fires —
+    /// leaving the mail sheet with no way to dismiss itself. One shared instance outlives every
+    /// presentation, so the callback always lands. Matches `AuthService.shared` / `UserSession.shared`.
+    static let shared = EmailSender()
+
+    private override init() { super.init() }
+
     func presentEmailSender(
         from vc: UIViewController,
         to recipients: [String],

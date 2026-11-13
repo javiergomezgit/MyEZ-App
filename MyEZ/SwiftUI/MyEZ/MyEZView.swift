@@ -505,8 +505,7 @@ struct DownloadUnitSheet: View {
                 } else if linkErrorMessage != nil {
                     Button("Contact Us") {
                         guard let topVC = UIApplication.shared.topMostViewController() else { return }
-                        let sender = EmailSender()
-                        sender.presentEmailSender(
+                        EmailSender.shared.presentEmailSender(
                             from: topVC,
                             to: ["javier@ezinflatables.com"],
                             subject: "Download Request – \(unit.sku)",

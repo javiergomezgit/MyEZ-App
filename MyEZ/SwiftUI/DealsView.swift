@@ -209,8 +209,7 @@ struct DealsView: View {
 
         case "email_now":
             guard let topVC = UIApplication.shared.topMostViewController() else { return }
-            let sender = EmailSender()
-            sender.presentEmailSender(from: topVC, to: [deal.actionValue],
+            EmailSender.shared.presentEmailSender(from: topVC, to: [deal.actionValue],
                                       subject: "MyEZ – \(deal.name)", body: "")
 
         case "text_now":

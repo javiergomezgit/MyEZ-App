@@ -312,8 +312,7 @@ struct ProfileView: View {
     private func presentingMail() {
         guard let topVC = UIApplication.shared.topMostViewController() else { return }
         let body = viewModel.supportEmailBody()
-        let sender = EmailSender()
-        sender.presentEmailSender(from: topVC, to: ["javier@ezinflatables.com"],
+        EmailSender.shared.presentEmailSender(from: topVC, to: ["javier@ezinflatables.com"],
             subject: "MyEZ App Contact", body: body)
     }
 }
