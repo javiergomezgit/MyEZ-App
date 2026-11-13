@@ -12,7 +12,7 @@ struct BrowseView: View {
     @State private var hasNavigated = false
 
     /// Height of the browser's own back-button strip, below the status bar.
-    static let browserBarHeight: CGFloat = 44
+    static let browserBarHeight: CGFloat = 36
 
     /// The tab's starting page, remembered so Home can return to it without re-reading Firebase.
     @State private var homeURL: URL?
@@ -71,20 +71,30 @@ struct BrowseView: View {
             // brand red up into the status bar so the app chrome and the site header read as one
             // surface, and the web view reserves `browserBarHeight` beneath it so nothing is
             // hidden at rest.
-            HStack(spacing: 4) {
-                BrowserBarButton(systemImage: "chevron.left",
-                                 enabled: browserController.canGoBack,
-                                 action: { browserController.goBack() })
+            ZStack {
+                // Centred independently of the buttons, so it stays put as they change state.
+                Image("logo")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 20)
+                    .foregroundColor(.white)
 
-                BrowserBarButton(systemImage: "chevron.right",
-                                 enabled: browserController.canGoForward,
-                                 action: { browserController.goForward() })
+                HStack(spacing: 0) {
+                    BrowserBarButton(systemImage: "chevron.left",
+                                     enabled: browserController.canGoBack,
+                                     action: { browserController.goBack() })
 
-                Spacer()
+                    BrowserBarButton(systemImage: "chevron.right",
+                                     enabled: browserController.canGoForward,
+                                     action: { browserController.goForward() })
 
-                BrowserBarButton(systemImage: "house", enabled: true, action: goHome)
+                    Spacer()
+
+                    BrowserBarButton(systemImage: "house", enabled: true, action: goHome)
+                }
+                .padding(.horizontal, 2)
             }
-            .padding(.horizontal, 6)
             .frame(height: Self.browserBarHeight)
             .background(AppColors.accentRed.ignoresSafeArea(edges: .top))
         }
@@ -111,9 +121,9 @@ private struct BrowserBarButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.white.opacity(enabled ? 1 : 0.4))
-                .frame(width: 44, height: BrowseView.browserBarHeight)
+                .frame(width: 40, height: BrowseView.browserBarHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -161,6 +171,21 @@ struct AuthenticatedBrowserContainer: UIViewControllerRepresentable {
         .rfq-btn, .rfq-collection-btn, .rfq-btn-cart,
         [class*="rfq-btn"], [class*="grfq"], [id*="rfq-btn"], [id*="grfq"],
         .g-rfq-button, .globo-rfq-btn { display: none !important; }
+        /* Compact the site header so it and the app toolbar together leave room for content.
+           Measured against the live DOM: the nav row is pinned by a 64px min-height on .header,
+           and the search bar is absolutely positioned below it, so both have to move. Takes the
+           header from 123px to 88px. */
+        .header { min-height: 44px !important; height: 44px !important;
+                  padding-top: 4px !important; padding-bottom: 4px !important; }
+        .header__search-bar-wrapper { top: 44px !important; height: 44px !important; }
+        .search-bar { padding-bottom: 8px !important; }
+        .search-bar__input, .search-bar__input-wrapper, .search-bar__top,
+        .search-bar__top-wrapper, .search-bar__submit {
+            height: 36px !important; min-height: 36px !important;
+        }
+        /* Matches the visible header exactly: the section otherwise reserves its original
+           height and leaves a white strip between the search bar and the page. */
+        #shopify-section-header { height: 88px !important; }
         """
 
     // Runs at document start — blocks chat/accessibility widget scripts before they execute.
