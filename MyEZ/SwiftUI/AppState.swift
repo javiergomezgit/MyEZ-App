@@ -19,6 +19,21 @@ final class AppState: ObservableObject {
         isAuthenticated = true
     }
 
+    /// True only when a real Firebase session exists.
+    ///
+    /// `isAuthenticated` is NOT this — the Skip buttons set it with no session at all, which is
+    /// why guests reach Firebase-backed screens and get "Permission Denied" back.
+    var hasFirebaseSession: Bool {
+        let uid = UserDefaults.standard.string(forKey: "firebaseUID") ?? ""
+        return UserSession.shared.load() != nil && !uid.isEmpty
+    }
+
+    /// Sends a guest to the sign-in screen. Deliberately not `logout()`: there is no session to
+    /// tear down, no FCM token to remove and no cached profile worth clearing.
+    func leaveGuestMode() {
+        isAuthenticated = false
+    }
+
     func logout() {
         // Remove this device's FCM token before signing out so it won't receive push notifications
         let uid = UserDefaults.standard.string(forKey: "firebaseUID") ?? ""

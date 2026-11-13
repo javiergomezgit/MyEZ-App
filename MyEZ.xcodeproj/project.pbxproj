@@ -37,6 +37,7 @@
 		C59C0996DAEEE6F529A27976 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C8EB5BB682575EC87A171A /* AuthService.swift */; };
 		CA0FA5F6B8A880627DF7FFE0 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12DA86A78C49EA20E32684B2 /* SafariView.swift */; };
 		AAAA0001AAAA0001AAAA0001 /* AppUpdateGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */; };
+		AAAA0003AAAA0003AAAA0003 /* SignInRequiredView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */; };
 		D085E172F9AB634A7B64D9EE /* RanksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8766E01BDB7579411E35FDB3 /* RanksView.swift */; };
 		D3C681D06BD2AA399DAC946D /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 846A32C3BB81E3C29B621792 /* RootView.swift */; };
 		DF4071B59F97FE8E5B1717E4 /* WalkthroughView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C99E81B62B3C4B07E49004AD /* WalkthroughView.swift */; };
@@ -47,6 +48,7 @@
 /* Begin PBXFileReference section */
 		12DA86A78C49EA20E32684B2 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
 		AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateGate.swift; sourceTree = "<group>"; };
+		AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInRequiredView.swift; sourceTree = "<group>"; };
 		222A0FED2F4E2D3600F9F5A4 /* KeychainHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
 		2236FF222F5F7416003478C4 /* OdooService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OdooService.swift; sourceTree = "<group>"; };
 		2236FF242F5F74D4003478C4 /* DealsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DealsView.swift; sourceTree = "<group>"; };
@@ -257,6 +259,7 @@
 				E9DF469611A11F5125227C37 /* AuthenticatedBrowserView.swift */,
 				12DA86A78C49EA20E32684B2 /* SafariView.swift */,
 				AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */,
+				AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */,
 				7B95E909348334896A68F812 /* UIViewController+TopMost.swift */,
 			);
 			path = Shared;
@@ -434,6 +437,7 @@
 				2A0DF3DBE4D58FED8A728E7E /* AuthenticatedBrowserView.swift in Sources */,
 				CA0FA5F6B8A880627DF7FFE0 /* SafariView.swift in Sources */,
 				AAAA0001AAAA0001AAAA0001 /* AppUpdateGate.swift in Sources */,
+				AAAA0003AAAA0003AAAA0003 /* SignInRequiredView.swift in Sources */,
 				297C79BFBDABE898736A3566 /* UIViewController+TopMost.swift in Sources */,
 				F893697B590481194F309FFE /* MyEZView.swift in Sources */,
 				A518F32CF21449273D7CEE9D /* MyEZViewModel.swift in Sources */,

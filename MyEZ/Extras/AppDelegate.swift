@@ -156,27 +156,49 @@ struct RootTabView: View {
 
     @ViewBuilder
     private var tabContent: some View {
+        // Contact is the only tab that touches no Firebase data, so it is the only one a guest
+        // can use. The rest ask for a sign-in instead of failing with "Permission Denied".
         switch appState.selectedTab {
         case .browse:
-            NavigationStack { BrowseView() }
-        case .deals:
-            NavigationStack { DealsView() }
-        case .myez:
-            NavigationStack {
-                MyEZView()
+            if appState.hasFirebaseSession {
+                NavigationStack { BrowseView() }
+            } else {
+                guestPrompt(for: "the shop")
             }
-            .padding(.horizontal, 20)
+        case .deals:
+            if appState.hasFirebaseSession {
+                NavigationStack { DealsView() }
+            } else {
+                guestPrompt(for: "deals and points")
+            }
+        case .myez:
+            if appState.hasFirebaseSession {
+                NavigationStack {
+                    MyEZView()
+                }
+                .padding(.horizontal, 20)
+            } else {
+                guestPrompt(for: "your equipment")
+            }
         case .contact:
             NavigationStack {
                 ContactView()
             }
             .padding(.horizontal, 20)
         case .profile:
-            NavigationStack {
-                ProfileView(appState: appState)
+            if appState.hasFirebaseSession {
+                NavigationStack {
+                    ProfileView(appState: appState)
+                }
+                .padding(.horizontal, 20)
+            } else {
+                guestPrompt(for: "your profile")
             }
-            .padding(.horizontal, 20)
         }
+    }
+
+    private func guestPrompt(for feature: String) -> some View {
+        SignInRequiredView(feature: feature) { appState.leaveGuestMode() }
     }
 }
 
