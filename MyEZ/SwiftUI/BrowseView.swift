@@ -241,6 +241,7 @@ struct AuthenticatedBrowserContainer: UIViewControllerRepresentable {
             showNavButtons: false,
             blockCheckoutNavigation: false
         )
+        vc.bottomChromeHeight = CustomTabBar.barHeight
         controller.viewController = vc
         return vc
     }

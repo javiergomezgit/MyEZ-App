@@ -24,6 +24,14 @@ final class AuthenticatedBrowserViewController: UIViewController, WKUIDelegate {
     private var showNavButtons: Bool = true
     var blockCheckoutNavigation: Bool = false
 
+    /// Height of app chrome drawn *over* the bottom of the web view — the custom tab bar. The
+    /// web view fills the whole screen edge to edge, so without this the last chunk of every
+    /// page sits under the bar and cannot be scrolled into view. Stays 0 when the browser is
+    /// presented as a sheet with nothing on top of it.
+    var bottomChromeHeight: CGFloat = 0 {
+        didSet { viewIfLoaded?.setNeedsLayout() }
+    }
+
     func configure(
         url: URL?,
         title: String? = nil,
@@ -96,12 +104,43 @@ final class AuthenticatedBrowserViewController: UIViewController, WKUIDelegate {
 
         view = webView
 
+        // The insets below are applied by hand in viewDidLayoutSubviews; letting UIKit also
+        // adjust them would double up at the top.
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+
         setupProgressView()
         setupEstimatedProgressObserver()
 
         if let url = startURL {
             webView.load(URLRequest(url: url))
         }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        applyContentInsets()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        applyContentInsets()
+    }
+
+    /// Reserves the status bar / Dynamic Island at the top and the tab bar at the bottom, so the
+    /// page can always be scrolled clear of both.
+    ///
+    /// The insets are read from the *window*, not from `view`: this view ignores the safe area so
+    /// it can draw edge to edge, which leaves its own `safeAreaInsets` at zero.
+    private func applyContentInsets() {
+        guard let webView else { return }
+        let safe = view.window?.safeAreaInsets ?? view.safeAreaInsets
+        let insets = UIEdgeInsets(top: safe.top,
+                                  left: 0,
+                                  bottom: bottomChromeHeight + safe.bottom,
+                                  right: 0)
+        guard webView.scrollView.contentInset != insets else { return }
+        webView.scrollView.contentInset = insets
+        webView.scrollView.verticalScrollIndicatorInsets = insets
     }
 
     private func loadCustomBars() {

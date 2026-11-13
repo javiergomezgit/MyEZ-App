@@ -225,8 +225,11 @@ enum RootTab: String {
 }
 
 struct CustomTabBar: View {
+    /// Shared so the browser can reserve the same amount of scrollable space beneath its page.
+    static let barHeight: CGFloat = 75
+
     @Binding var selectedTab: RootTab
-    private let barHeight: CGFloat = 75
+    private var barHeight: CGFloat { Self.barHeight }
 
     var body: some View {
         ZStack {
