@@ -721,6 +721,7 @@ final class DealsViewModel: ObservableObject {
                         ? lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
                         : lhs.sort < rhs.sort
                 }
+            print("✅ \(self.path): \(snapshot.childrenCount) rows in Firebase, \(items.count) shown")
             DispatchQueue.main.async {
                 // Every published item is shown. This used to be capped at 5, which silently hid
                 // the sixth deal onwards with no error and no sign of it from the admin side.
@@ -755,7 +756,10 @@ final class DealsViewModel: ObservableObject {
     }
 
     private static func makeDealItem(from snapshot: DataSnapshot) -> DealItem? {
-        guard let value = snapshot.value as? [String: Any] else { return nil }
+        guard let value = snapshot.value as? [String: Any] else {
+            print("⚠️ Deal '\(snapshot.key)' skipped: not an object")
+            return nil
+        }
 
         let actionType  = stringValue(in: value, keys: ["actionType", "action_type"])
         let actionValue = stringValue(in: value, keys: ["actionValue", "action_value"])
@@ -769,7 +773,12 @@ final class DealsViewModel: ObservableObject {
         let score       = intValue(in: value, keys: ["score", "points"]) ?? 0
         let couponCode  = stringValue(in: value, keys: ["coupon_code", "couponCode"])
 
-        guard let actionType, let actionValue else { return nil }
+        // A deal missing either of these is dropped from the feed. Say so: a silently
+        // missing deal looks identical to one that never saved.
+        guard let actionType, let actionValue else {
+            print("⚠️ Deal '\(snapshot.key)' (\(name)) skipped: missing \(actionType == nil ? "actionType" : "actionValue"). Keys present: \(value.keys.sorted())")
+            return nil
+        }
 
         return DealItem(
             id: snapshot.key,
