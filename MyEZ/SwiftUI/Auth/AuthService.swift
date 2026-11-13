@@ -59,7 +59,10 @@ final class AuthService {
     func sendPasswordReset(email: String, completion: @escaping (Result<Void, AuthError>) -> Void) {
         Auth.auth().sendPasswordReset(withEmail: email) { error in
             if let error = error {
-                completion(.failure(.network(error)))
+                // Not `.network` — most failures here are "no user record", which is an account
+                // problem, not a connectivity one. Labelling it a network error sends whoever is
+                // debugging it after the wrong thing entirely.
+                completion(.failure(.message(error.localizedDescription)))
             } else {
                 completion(.success(()))
             }

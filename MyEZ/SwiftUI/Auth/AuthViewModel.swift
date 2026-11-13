@@ -8,6 +8,10 @@ final class AuthViewModel: ObservableObject {
     @Published var verifyPassword = ""
     @Published var isLoading = false
     @Published var errorMessage: String?
+    /// Success notices. Kept separate from `errorMessage` so "we sent the email" and
+    /// "that account doesn't exist" can't be mistaken for each other — they were both
+    /// routed through the error channel and shown in the same untitled alert.
+    @Published var infoMessage: String?
     /// Set when signup hits an imported account, so the view can offer to send
     /// the set-password link instead of showing a dead-end error.
     @Published var showAccountExists = false
@@ -46,7 +50,7 @@ final class AuthViewModel: ObservableObject {
             DispatchQueue.main.async {
                 switch result {
                 case .success:
-                    self?.errorMessage = "Check your email for more details"
+                    self?.infoMessage = "We've sent a password reset link to \(emailTrimmed)."
                 case .failure(let error):
                     self?.errorMessage = error.localizedDescription
                 }
@@ -97,7 +101,7 @@ final class AuthViewModel: ObservableObject {
             DispatchQueue.main.async {
                 switch result {
                 case .success:
-                    self?.errorMessage = "Check your email for a link to set your password."
+                    self?.infoMessage = "We've sent a link to \(emailTrimmed) so you can set your password."
                 case .failure(let error):
                     self?.errorMessage = error.localizedDescription
                 }

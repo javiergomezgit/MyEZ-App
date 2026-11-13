@@ -91,6 +91,13 @@ struct LoginView: View {
         )
     }
 
+    private var isShowingInfo: Binding<Bool> {
+        Binding(
+            get: { viewModel.infoMessage != nil },
+            set: { _ in viewModel.infoMessage = nil }
+        )
+    }
+
     var body: some View {
         authScaffold(
             title: "Sign In",
@@ -150,10 +157,15 @@ struct LoginView: View {
                 .padding(.top, 6)
             }
         }
-        .alert("", isPresented: isShowingError) {
+        .alert("Something Went Wrong", isPresented: isShowingError) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(viewModel.errorMessage ?? "")
+        }
+        .alert("Check Your Email", isPresented: isShowingInfo) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(viewModel.infoMessage ?? "")
         }
         .alert("Reset Password", isPresented: $showForgotPassword) {
             TextField("Enter your email", text: $viewModel.email)
@@ -180,6 +192,13 @@ struct SignupView: View {
         Binding(
             get: { viewModel.errorMessage != nil },
             set: { _ in viewModel.errorMessage = nil }
+        )
+    }
+
+    private var isShowingInfo: Binding<Bool> {
+        Binding(
+            get: { viewModel.infoMessage != nil },
+            set: { _ in viewModel.infoMessage = nil }
         )
     }
 
@@ -237,10 +256,15 @@ struct SignupView: View {
                 .padding(.top, 6)
             }
         }
-        .alert("", isPresented: isShowingError) {
+        .alert("Something Went Wrong", isPresented: isShowingError) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(viewModel.errorMessage ?? "")
+        }
+        .alert("Check Your Email", isPresented: isShowingInfo) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(viewModel.infoMessage ?? "")
         }
         .alert("Account Already Set Up", isPresented: $viewModel.showAccountExists) {
             Button("Email Me a Link") {
