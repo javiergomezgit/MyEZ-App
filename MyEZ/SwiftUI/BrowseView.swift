@@ -11,6 +11,9 @@ struct BrowseView: View {
     /// store home a beat later.
     @State private var hasNavigated = false
 
+    /// Height of the browser's own back-button strip, below the status bar.
+    static let browserBarHeight: CGFloat = 44
+
     private func drainPendingURL() {
         guard let url = appState.pendingBrowseURL else { return }
         hasNavigated = true
@@ -34,20 +37,34 @@ struct BrowseView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: .top) {
             AuthenticatedBrowserContainer(controller: browserController)
                 .ignoresSafeArea()
 
-            Button(action: { browserController.viewController?.goBack() }) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Color.black.opacity(0.8))
-                    .clipShape(Circle())
+            // A real top bar rather than a chevron floating loose over the page. The material
+            // covers the status bar, so content scrolling under it reads as layered instead of
+            // colliding with the clock; the web view reserves `browserBarHeight` beneath it so
+            // nothing is hidden at rest.
+            HStack {
+                Button(action: { browserController.viewController?.goBack() }) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(AppColors.textPrimary)
+                        .frame(width: 44, height: Self.browserBarHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
             }
-            .padding(.leading, 12)
-            .padding(.top, 14)
+            .frame(height: Self.browserBarHeight)
+            .background(.ultraThinMaterial)
+            .overlay(
+                Rectangle()
+                    .frame(height: 0.5)
+                    .foregroundColor(AppColors.borderSubtle),
+                alignment: .bottom
+            )
         }
         .background(AppColors.dark.ignoresSafeArea())
         .navigationBarHidden(true)
@@ -242,6 +259,7 @@ struct AuthenticatedBrowserContainer: UIViewControllerRepresentable {
             blockCheckoutNavigation: false
         )
         vc.bottomChromeHeight = CustomTabBar.barHeight
+        vc.topChromeHeight = BrowseView.browserBarHeight
         controller.viewController = vc
         return vc
     }

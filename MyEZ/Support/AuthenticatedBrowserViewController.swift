@@ -32,6 +32,12 @@ final class AuthenticatedBrowserViewController: UIViewController, WKUIDelegate {
         didSet { viewIfLoaded?.setNeedsLayout() }
     }
 
+    /// Height of app chrome drawn over the *top* of the web view, below the status bar — the
+    /// browser's own back-button strip. Same reasoning as `bottomChromeHeight`.
+    var topChromeHeight: CGFloat = 0 {
+        didSet { viewIfLoaded?.setNeedsLayout() }
+    }
+
     func configure(
         url: URL?,
         title: String? = nil,
@@ -134,7 +140,7 @@ final class AuthenticatedBrowserViewController: UIViewController, WKUIDelegate {
     private func applyContentInsets() {
         guard let webView else { return }
         let safe = view.window?.safeAreaInsets ?? view.safeAreaInsets
-        let insets = UIEdgeInsets(top: safe.top,
+        let insets = UIEdgeInsets(top: safe.top + topChromeHeight,
                                   left: 0,
                                   bottom: bottomChromeHeight + safe.bottom,
                                   right: 0)
