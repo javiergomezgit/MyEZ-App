@@ -15,6 +15,12 @@ final class AuthenticatedBrowserViewController: UIViewController, WKUIDelegate {
     private let progressView = UIProgressView(progressViewStyle: .default)
     private var estimatedProgressObserver: NSKeyValueObservation?
 
+    /// Fires whenever the web view's history changes, so a toolbar can dim buttons that would
+    /// do nothing. Called on the main queue with the current state.
+    var onNavigationStateChange: ((_ canGoBack: Bool, _ canGoForward: Bool) -> Void)?
+    private var canGoBackObserver: NSKeyValueObservation?
+    private var canGoForwardObserver: NSKeyValueObservation?
+
     private var startURL: URL?
     private var pageTitleText: String?
     private var earlyJS: String?
@@ -114,6 +120,8 @@ final class AuthenticatedBrowserViewController: UIViewController, WKUIDelegate {
         // adjust them would double up at the top.
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
+        observeNavigationState()
+
         setupProgressView()
         setupEstimatedProgressObserver()
 
@@ -181,8 +189,20 @@ final class AuthenticatedBrowserViewController: UIViewController, WKUIDelegate {
         webView.reload()
     }
 
+    private func observeNavigationState() {
+        let report: (WKWebView, Any) -> Void = { [weak self] webView, _ in
+            self?.onNavigationStateChange?(webView.canGoBack, webView.canGoForward)
+        }
+        canGoBackObserver = webView.observe(\.canGoBack, options: [.initial, .new]) { report($0, $1) }
+        canGoForwardObserver = webView.observe(\.canGoForward, options: [.initial, .new]) { report($0, $1) }
+    }
+
     func goBack() {
         if webView.canGoBack { webView.goBack() }
+    }
+
+    func goForward() {
+        if webView.canGoForward { webView.goForward() }
     }
 
     func refresh() {

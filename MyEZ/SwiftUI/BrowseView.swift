@@ -14,6 +14,9 @@ struct BrowseView: View {
     /// Height of the browser's own back-button strip, below the status bar.
     static let browserBarHeight: CGFloat = 44
 
+    /// The tab's starting page, remembered so Home can return to it without re-reading Firebase.
+    @State private var homeURL: URL?
+
     private func drainPendingURL() {
         guard let url = appState.pendingBrowseURL else { return }
         hasNavigated = true
@@ -21,19 +24,42 @@ struct BrowseView: View {
         appState.pendingBrowseURL = nil
     }
 
-    private func loadBrowseURL() {
-        guard !hasNavigated else { return }
+    /// Reads `general_urls/browse_url` — the page the tab opens on, and where Home returns to.
+    private func fetchHomeURL(then act: @escaping (URL) -> Void) {
         Database.database().reference().child("general_urls").child("browse_url")
             .observeSingleEvent(of: .value) { snapshot in
                 guard let urlString = snapshot.value as? String,
-                      let url = URL(string: urlString) else { return }
-                DispatchQueue.main.async {
-                    // Re-checked here: a deal may have opened while the read was in flight.
-                    guard !hasNavigated else { return }
-                    hasNavigated = true
-                    browserController.navigate(to: url)
+                      let url = URL(string: urlString) else {
+                    print("❌ general_urls/browse_url missing or not a URL")
+                    return
                 }
+                DispatchQueue.main.async { act(url) }
             }
+    }
+
+    private func loadBrowseURL() {
+        fetchHomeURL { url in
+            // Remembered either way, so Home works even when a deal link opened this tab.
+            homeURL = url
+            // Re-checked here: a deal may have opened while the read was in flight.
+            guard !hasNavigated else { return }
+            hasNavigated = true
+            browserController.navigate(to: url)
+        }
+    }
+
+    private func goHome() {
+        if let homeURL {
+            print("✅ Browser home -> \(homeURL.absoluteString)")
+            browserController.navigate(to: homeURL)
+            return
+        }
+        // Config has not arrived yet — fetch it and go as soon as it does.
+        fetchHomeURL { url in
+            homeURL = url
+            print("✅ Browser home (fetched) -> \(url.absoluteString)")
+            browserController.navigate(to: url)
+        }
     }
 
     var body: some View {
@@ -41,30 +67,26 @@ struct BrowseView: View {
             AuthenticatedBrowserContainer(controller: browserController)
                 .ignoresSafeArea()
 
-            // A real top bar rather than a chevron floating loose over the page. The material
-            // covers the status bar, so content scrolling under it reads as layered instead of
-            // colliding with the clock; the web view reserves `browserBarHeight` beneath it so
-            // nothing is hidden at rest.
-            HStack {
-                Button(action: { browserController.viewController?.goBack() }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(AppColors.textPrimary)
-                        .frame(width: 44, height: Self.browserBarHeight)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+            // A real toolbar rather than a chevron floating loose over the page. It carries the
+            // brand red up into the status bar so the app chrome and the site header read as one
+            // surface, and the web view reserves `browserBarHeight` beneath it so nothing is
+            // hidden at rest.
+            HStack(spacing: 4) {
+                BrowserBarButton(systemImage: "chevron.left",
+                                 enabled: browserController.canGoBack,
+                                 action: { browserController.goBack() })
+
+                BrowserBarButton(systemImage: "chevron.right",
+                                 enabled: browserController.canGoForward,
+                                 action: { browserController.goForward() })
 
                 Spacer()
+
+                BrowserBarButton(systemImage: "house", enabled: true, action: goHome)
             }
+            .padding(.horizontal, 6)
             .frame(height: Self.browserBarHeight)
-            .background(.ultraThinMaterial)
-            .overlay(
-                Rectangle()
-                    .frame(height: 0.5)
-                    .foregroundColor(AppColors.borderSubtle),
-                alignment: .bottom
-            )
+            .background(AppColors.accentRed.ignoresSafeArea(edges: .top))
         }
         .background(AppColors.dark.ignoresSafeArea())
         .navigationBarHidden(true)
@@ -79,9 +101,36 @@ struct BrowseView: View {
     }
 }
 
+/// One control in the browser toolbar. Disabled buttons stay in place and dim rather than
+/// disappearing, so the row does not reflow as history changes.
+private struct BrowserBarButton: View {
+    let systemImage: String
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.white.opacity(enabled ? 1 : 0.4))
+                .frame(width: 44, height: BrowseView.browserBarHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+}
+
 final class BrowserController: ObservableObject {
     weak var viewController: AuthenticatedBrowserViewController?
     private(set) var queuedURL: URL?
+
+    /// Mirrors the web view's history so the toolbar can dim buttons that would do nothing.
+    @Published var canGoBack = false
+    @Published var canGoForward = false
+
+    func goBack() { viewController?.goBack() }
+    func goForward() { viewController?.goForward() }
 
     func navigate(to url: URL) {
         if let vc = viewController {
@@ -112,20 +161,6 @@ struct AuthenticatedBrowserContainer: UIViewControllerRepresentable {
         .rfq-btn, .rfq-collection-btn, .rfq-btn-cart,
         [class*="rfq-btn"], [class*="grfq"], [id*="rfq-btn"], [id*="grfq"],
         .g-rfq-button, .globo-rfq-btn { display: none !important; }
-        /* Move the hamburger menu toggle to top-center, clearing the top-left corner for the native back button.
-           Only the toggle button is repositioned — #mobile-menu (the slide-out drawer) is a sibling inside
-           .header__mobile-nav, so that wrapper must stay untouched or the drawer's positioning breaks. */
-        .header { padding-top: 26px !important; }
-        .header__mobile-nav-toggle {
-            position: absolute !important;
-            top: 20px !important;
-            left: 50% !important;
-            transform: translateX(-50%) !important;
-            z-index: 5 !important;
-        }
-        .header__mobile-nav-toggle svg.icon--hamburger-mobile {
-            transform: scale(1.1) !important;
-        }
         """
 
     // Runs at document start — blocks chat/accessibility widget scripts before they execute.
@@ -260,6 +295,12 @@ struct AuthenticatedBrowserContainer: UIViewControllerRepresentable {
         )
         vc.bottomChromeHeight = CustomTabBar.barHeight
         vc.topChromeHeight = BrowseView.browserBarHeight
+        vc.onNavigationStateChange = { [controller] back, forward in
+            DispatchQueue.main.async {
+                controller.canGoBack = back
+                controller.canGoForward = forward
+            }
+        }
         controller.viewController = vc
         return vc
     }
