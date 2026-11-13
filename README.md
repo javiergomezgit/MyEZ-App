@@ -223,7 +223,10 @@ Customer CSV columns: Name, Company, Address, Address 2, City, State, Zip, Phone
 - Skips rows missing email or name
 - Duplicate email in Odoo → skip
 - Same email twice in CSV → add delivery address to existing partner
-- Firebase Auth user created silently with a random discarded password — no email is sent
+- Firebase Auth user created silently — no email is sent at import time. The customer
+  activates by tapping Create Account in the app, hitting `emailAlreadyInUse`, and using
+  "Email Me a Link" (`sendSetPasswordLink`), which sends the Firebase password-reset
+  action link they use to set a first password.
 - `createdIn: "sm_manual"`
 
 ---
