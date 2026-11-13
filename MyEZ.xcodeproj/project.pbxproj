@@ -27,14 +27,14 @@
 		7FE96A89A5250E078CF8A1A9 /* Pods_MyEZ.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4E6E7B6A45EEAEA16803C565 /* Pods_MyEZ.framework */; };
 		9EBF778223DE7D7D7FFF863E /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58DF8FB5411F777D7EA75435 /* Theme.swift */; };
 		A518F32CF21449273D7CEE9D /* MyEZViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673BD4755D05AD7853C1F76E /* MyEZViewModel.swift */; };
+		AAAA0001AAAA0001AAAA0001 /* AppUpdateGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */; };
+		AAAA0003AAAA0003AAAA0003 /* SignInRequiredView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */; };
 		B97706CA828BCA0385813DBA /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30877432D1026706D7E805DA /* AppState.swift */; };
 		BA2F23442141A77D00FB6E84 /* Ailerons-Typeface.otf in Resources */ = {isa = PBXBuildFile; fileRef = BA2F23432141A77D00FB6E84 /* Ailerons-Typeface.otf */; };
 		BA3C7917225FBE2700E3D0A3 /* CloudKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BA3C7916225FBE2700E3D0A3 /* CloudKit.framework */; };
 		BABFC4BA2195540900C26FF6 /* proxima_nova_reg-webfont.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BABFC4B92195540900C26FF6 /* proxima_nova_reg-webfont.ttf */; };
 		C59C0996DAEEE6F529A27976 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C8EB5BB682575EC87A171A /* AuthService.swift */; };
 		CA0FA5F6B8A880627DF7FFE0 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12DA86A78C49EA20E32684B2 /* SafariView.swift */; };
-		AAAA0001AAAA0001AAAA0001 /* AppUpdateGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */; };
-		AAAA0003AAAA0003AAAA0003 /* SignInRequiredView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */; };
 		D085E172F9AB634A7B64D9EE /* RanksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8766E01BDB7579411E35FDB3 /* RanksView.swift */; };
 		D3C681D06BD2AA399DAC946D /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 846A32C3BB81E3C29B621792 /* RootView.swift */; };
 		DF4071B59F97FE8E5B1717E4 /* WalkthroughView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C99E81B62B3C4B07E49004AD /* WalkthroughView.swift */; };
@@ -44,8 +44,6 @@
 
 /* Begin PBXFileReference section */
 		12DA86A78C49EA20E32684B2 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
-		AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateGate.swift; sourceTree = "<group>"; };
-		AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInRequiredView.swift; sourceTree = "<group>"; };
 		222A0FED2F4E2D3600F9F5A4 /* KeychainHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
 		2236FF242F5F74D4003478C4 /* DealsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DealsView.swift; sourceTree = "<group>"; };
 		225A220A2F3E7835003EEF46 /* UserSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSession.swift; sourceTree = "<group>"; };
@@ -72,6 +70,8 @@
 		7B95E909348334896A68F812 /* UIViewController+TopMost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIViewController+TopMost.swift"; sourceTree = "<group>"; };
 		846A32C3BB81E3C29B621792 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		8766E01BDB7579411E35FDB3 /* RanksView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RanksView.swift; sourceTree = "<group>"; };
+		AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateGate.swift; sourceTree = "<group>"; };
+		AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInRequiredView.swift; sourceTree = "<group>"; };
 		BA2F23432141A77D00FB6E84 /* Ailerons-Typeface.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Ailerons-Typeface.otf"; sourceTree = "<group>"; };
 		BA3C7916225FBE2700E3D0A3 /* CloudKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CloudKit.framework; path = System/Library/Frameworks/CloudKit.framework; sourceTree = SDKROOT; };
 		BABFC4B92195540900C26FF6 /* proxima_nova_reg-webfont.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "proxima_nova_reg-webfont.ttf"; sourceTree = "<group>"; };
@@ -86,7 +86,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		2225278D2F394CAC003032EC /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		2225278D2F394CAC003032EC /* Exceptions for "MyEZ/Security" folder in "MyEZ" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -96,9 +96,40 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		220724CA2F3949BD00D68B92 /* MyEZ/Security */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (2225278D2F394CAC003032EC /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = MyEZ/Security; sourceTree = "<group>"; };
-		22A1B2C32FF0000100D0E0F1 /* MyEZ/Games */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MyEZ/Games; sourceTree = "<group>"; };
-		22FF73932FE1D34C008CD454 /* Walkthrough */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Walkthrough; sourceTree = "<group>"; };
+		220724CA2F3949BD00D68B92 /* MyEZ/Security */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				2225278D2F394CAC003032EC /* Exceptions for "MyEZ/Security" folder in "MyEZ" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = MyEZ/Security;
+			sourceTree = "<group>";
+		};
+		22A1B2C32FF0000100D0E0F1 /* MyEZ/Games */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = MyEZ/Games;
+			sourceTree = "<group>";
+		};
+		22FF73932FE1D34C008CD454 /* Walkthrough */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Walkthrough;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -393,13 +424,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-MyEZ/Pods-MyEZ-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-MyEZ/Pods-MyEZ-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;

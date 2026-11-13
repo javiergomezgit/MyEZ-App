@@ -32,11 +32,9 @@ target 'MyEZ' do
   pod 'Firebase/Messaging'
   #pod 'Firebase/InAppMessagingDisplay'
 
-  pod 'NVActivityIndicatorView'
+  # Removed 2026-11-13: NVActivityIndicatorView, SCLAlertView, lottie-ios and SwiftyJSON
+  # had no import anywhere in the app but were still built and bundled.
   pod 'IQKeyboardManagerSwift'
-  pod 'SCLAlertView'
-  pod 'lottie-ios'
-  pod 'SwiftyJSON'
   pod 'YPImagePicker'
   pod 'Kingfisher', '~> 8.0'
 end
