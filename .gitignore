@@ -1,13 +1,17 @@
-```
-MyEZ/Security/info.plist
-MyEZ/Security/PrivateKeys.swift
-MyEZ/Security/GoogleService-Info.plist
+# Secrets — whole folder, so a new file here can never be committed by accident.
+# Was three per-file rules, one of them lowercase 'info.plist', which only matched
+# because macOS is case-insensitive. On a case-sensitive checkout Info.plist would
+# have become trackable.
+MyEZ/Security/
+
 .claude
 PROJECT.md
 CLAUDE.md
 .DS_Store
+
+# Per-user Xcode state. Xcode rewrites these constantly while the project is open.
+xcuserdata/
 *.xcuserstate
-```
 Pods/Firebase/CoreOnly/Sources/Firebase.h
 Pods/Firebase/CoreOnly/Sources/module.modulemap
 Pods/Firebase/LICENSE
