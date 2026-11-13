@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		222A0FEE2F4E2D4000F9F5A4 /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222A0FED2F4E2D3600F9F5A4 /* KeychainHelper.swift */; };
-		2236FF232F5F741F003478C4 /* OdooService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2236FF222F5F7416003478C4 /* OdooService.swift */; };
 		2236FF252F5F74DB003478C4 /* DealsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2236FF242F5F74D4003478C4 /* DealsView.swift */; };
 		225A220B2F3E783A003EEF46 /* UserSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 225A220A2F3E7835003EEF46 /* UserSession.swift */; };
 		226E9F252F58B4620023CC61 /* AuthenticatedBrowserViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 226E9F242F58B4620023CC61 /* AuthenticatedBrowserViewController.swift */; };
@@ -29,11 +28,9 @@
 		9EBF778223DE7D7D7FFF863E /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58DF8FB5411F777D7EA75435 /* Theme.swift */; };
 		A518F32CF21449273D7CEE9D /* MyEZViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673BD4755D05AD7853C1F76E /* MyEZViewModel.swift */; };
 		B97706CA828BCA0385813DBA /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30877432D1026706D7E805DA /* AppState.swift */; };
-		BA0F56FF21B1FFEE008C5366 /* wave_load.json in Resources */ = {isa = PBXBuildFile; fileRef = BA0F56FE21B1FFEE008C5366 /* wave_load.json */; };
 		BA2F23442141A77D00FB6E84 /* Ailerons-Typeface.otf in Resources */ = {isa = PBXBuildFile; fileRef = BA2F23432141A77D00FB6E84 /* Ailerons-Typeface.otf */; };
 		BA3C7917225FBE2700E3D0A3 /* CloudKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BA3C7916225FBE2700E3D0A3 /* CloudKit.framework */; };
 		BABFC4BA2195540900C26FF6 /* proxima_nova_reg-webfont.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BABFC4B92195540900C26FF6 /* proxima_nova_reg-webfont.ttf */; };
-		BAFE56C02151C44A00B3B245 /* SweetAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAFE56BF2151C44A00B3B245 /* SweetAlert.swift */; };
 		C59C0996DAEEE6F529A27976 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C8EB5BB682575EC87A171A /* AuthService.swift */; };
 		CA0FA5F6B8A880627DF7FFE0 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12DA86A78C49EA20E32684B2 /* SafariView.swift */; };
 		AAAA0001AAAA0001AAAA0001 /* AppUpdateGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */; };
@@ -50,7 +47,6 @@
 		AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateGate.swift; sourceTree = "<group>"; };
 		AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInRequiredView.swift; sourceTree = "<group>"; };
 		222A0FED2F4E2D3600F9F5A4 /* KeychainHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
-		2236FF222F5F7416003478C4 /* OdooService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OdooService.swift; sourceTree = "<group>"; };
 		2236FF242F5F74D4003478C4 /* DealsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DealsView.swift; sourceTree = "<group>"; };
 		225A220A2F3E7835003EEF46 /* UserSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSession.swift; sourceTree = "<group>"; };
 		225A98FB1F9A675900BE8ADF /* MyEZ.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; path = MyEZ.entitlements; sourceTree = "<group>"; };
@@ -76,11 +72,9 @@
 		7B95E909348334896A68F812 /* UIViewController+TopMost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIViewController+TopMost.swift"; sourceTree = "<group>"; };
 		846A32C3BB81E3C29B621792 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		8766E01BDB7579411E35FDB3 /* RanksView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RanksView.swift; sourceTree = "<group>"; };
-		BA0F56FE21B1FFEE008C5366 /* wave_load.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = wave_load.json; sourceTree = "<group>"; };
 		BA2F23432141A77D00FB6E84 /* Ailerons-Typeface.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Ailerons-Typeface.otf"; sourceTree = "<group>"; };
 		BA3C7916225FBE2700E3D0A3 /* CloudKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CloudKit.framework; path = System/Library/Frameworks/CloudKit.framework; sourceTree = SDKROOT; };
 		BABFC4B92195540900C26FF6 /* proxima_nova_reg-webfont.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "proxima_nova_reg-webfont.ttf"; sourceTree = "<group>"; };
-		BAFE56BF2151C44A00B3B245 /* SweetAlert.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SweetAlert.swift; sourceTree = "<group>"; };
 		C826A6FCE48478DCB74F2134 /* AuthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthViewModel.swift; sourceTree = "<group>"; };
 		C99E81B62B3C4B07E49004AD /* WalkthroughView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughView.swift; sourceTree = "<group>"; };
 		CB2E5E578D355CD9C37F239F /* Pods-MyEZ.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MyEZ.release.xcconfig"; path = "Target Support Files/Pods-MyEZ/Pods-MyEZ.release.xcconfig"; sourceTree = "<group>"; };
@@ -135,7 +129,6 @@
 				229ADF541FA016860013240F /* Assets.xcassets */,
 				225A98FB1F9A675900BE8ADF /* MyEZ.entitlements */,
 				3B84530F1F3D07DC009EA3B8 /* AppDelegate.swift */,
-				BA0F56FE21B1FFEE008C5366 /* wave_load.json */,
 			);
 			path = Extras;
 			sourceTree = "<group>";
@@ -143,7 +136,6 @@
 		22BAC918284C4791002160A0 /* Support */ = {
 			isa = PBXGroup;
 			children = (
-				BAFE56BF2151C44A00B3B245 /* SweetAlert.swift */,
 				222A0FED2F4E2D3600F9F5A4 /* KeychainHelper.swift */,
 				225A220A2F3E7835003EEF46 /* UserSession.swift */,
 				22A608052F36770600773058 /* EmailSender.swift */,
@@ -156,7 +148,6 @@
 		22BAC919284C47CE002160A0 /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				2236FF222F5F7416003478C4 /* OdooService.swift */,
 				227067791F9A73BC00AE018A /* UserValues.swift */,
 			);
 			path = Models;
@@ -366,7 +357,6 @@
 				BABFC4BA2195540900C26FF6 /* proxima_nova_reg-webfont.ttf in Resources */,
 				22E0CABC1FA7DEFF008C304C /* Assets.xcassets in Resources */,
 				BA2F23442141A77D00FB6E84 /* Ailerons-Typeface.otf in Resources */,
-				BA0F56FF21B1FFEE008C5366 /* wave_load.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -441,7 +431,6 @@
 				297C79BFBDABE898736A3566 /* UIViewController+TopMost.swift in Sources */,
 				F893697B590481194F309FFE /* MyEZView.swift in Sources */,
 				A518F32CF21449273D7CEE9D /* MyEZViewModel.swift in Sources */,
-				BAFE56C02151C44A00B3B245 /* SweetAlert.swift in Sources */,
 				225A220B2F3E783A003EEF46 /* UserSession.swift in Sources */,
 				22A608062F36770600773058 /* EmailSender.swift in Sources */,
 				226E9F252F58B4620023CC61 /* AuthenticatedBrowserViewController.swift in Sources */,
@@ -450,7 +439,6 @@
 				3B8453101F3D07DC009EA3B8 /* AppDelegate.swift in Sources */,
 				222A0FEE2F4E2D4000F9F5A4 /* KeychainHelper.swift in Sources */,
 				2236FF252F5F74DB003478C4 /* DealsView.swift in Sources */,
-				2236FF232F5F741F003478C4 /* OdooService.swift in Sources */,
 				D085E172F9AB634A7B64D9EE /* RanksView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
