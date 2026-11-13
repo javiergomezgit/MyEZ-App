@@ -668,8 +668,12 @@ final class DealsViewModel: ObservableObject {
         var expiryLabel: String? {
             guard let date = expiresAt else { return nil }
             guard date > Date() else { return "Expired" }
+            // The year is only shown when the deal does not end in the current one. Two deals a
+            // year apart both read "Ends Dec 30" otherwise, which badly understates the far one.
+            let calendar = Calendar.current
+            let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: Date())
             let formatter = DateFormatter()
-            formatter.dateFormat = "MMM d"
+            formatter.dateFormat = sameYear ? "MMM d" : "MMM d, yyyy"
             return "Ends \(formatter.string(from: date))"
         }
 
