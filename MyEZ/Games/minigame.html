@@ -2984,6 +2984,12 @@
             sizeCheck = 0.25;
             if (sizeIsStale()) resize();
         }
+        // A page opened in a hidden or background tab has no size yet; drawing then would
+        // throw and stop the loop for good, so wait for the size check above to catch up.
+        if (W < 1 || H < 1) {
+            requestAnimationFrame(frame);
+            return;
+        }
         if (screen === 'game') {
             if (!paused) game.update(dt);
             game.draw();
