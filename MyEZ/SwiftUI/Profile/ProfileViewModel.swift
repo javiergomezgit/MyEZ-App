@@ -129,12 +129,12 @@ final class ProfileViewModel: ObservableObject {
                 self.editCompanyName = trimmedCompany
                 self.editZipCode = trimmedZip
 
-                // Keep the leaderboard display in sync — company name, or zip if no company
-                let display = !trimmedCompany.isEmpty ? trimmedCompany : trimmedZip
-                let monthFormatter = DateFormatter()
-                monthFormatter.dateFormat = "yyyy-MM"
-                let monthKey = monthFormatter.string(from: Date())
-                self.dbRef.child("leaderboards").child(monthKey).child(self.firebaseUID).child("display").setValue(display)
+                // Keep the leaderboard display in sync. Same rule as the two points paths.
+                let display = LeaderboardDisplay.value(company: trimmedCompany,
+                                                       name: resolvedName,
+                                                       zipCode: trimmedZip)
+                self.dbRef.child("leaderboards").child(LeaderboardDisplay.currentMonthKey)
+                    .child(self.firebaseUID).child("display").setValue(display)
 
                 user = AppUser(
                     uid: user.uid,

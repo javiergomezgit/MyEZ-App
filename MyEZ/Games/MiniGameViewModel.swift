@@ -187,11 +187,12 @@ final class MiniGameViewModel: ObservableObject {
                     return
                 }
 
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM"
-                let monthKey = formatter.string(from: Date())
+                let monthKey = LeaderboardDisplay.currentMonthKey
                 self.dbRef.child("leaderboards").child(monthKey).child(self.firebaseUID).child("score")
                     .setValue(ServerValue.increment(NSNumber(value: ezPoints)))
+
+                // Same as DealsView: the increment alone leaves the row nameless.
+                LeaderboardDisplay.sync(uid: self.firebaseUID, db: self.dbRef)
                 print("✅ Awarded \(ezPoints) EZ Points for game score \(score) (cap \(Self.dailyEZPointCap)/day)")
             }
     }

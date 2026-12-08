@@ -409,13 +409,15 @@ struct DealsView: View {
                 return
             }
 
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM"
-            let monthKey = formatter.string(from: Date())
+            let monthKey = LeaderboardDisplay.currentMonthKey
 
             db.child("leaderboards").child(monthKey).child(uid).child("score")
                 .setValue(ServerValue.increment(NSNumber(value: deal.score)))
             print("✅ Leaderboard \(monthKey) +\(deal.score)")
+
+            // The increment above creates the row with a score and nothing else, so the
+            // name has to be written too or it renders as "—".
+            LeaderboardDisplay.sync(uid: uid, db: db)
         }
     }
 }
