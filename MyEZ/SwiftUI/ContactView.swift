@@ -289,3 +289,38 @@ private struct SocialTile: View {
         .buttonStyle(.plain)
     }
 }
+
+
+// MARK: - Floating button
+
+/// Contact lost its tab when the game took that slot, so it lives here instead: a floating
+/// button on Profile and on `SignInRequiredView`.
+///
+/// The second placement is the important one. Contact is the only screen in the app that needs
+/// no Firebase session, which is the whole reason the Skip button still earns its place — put it
+/// behind Profile alone and a signed-out user has no way to reach a human at all.
+struct ContactFloatingButton: View {
+    @State private var showingContact = false
+
+    var body: some View {
+        Button {
+            showingContact = true
+        } label: {
+            Image(systemName: "ellipsis.message.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: 60, height: 60)
+                .background(
+                    Circle().fill(LinearGradient(colors: [AppColors.buttonRedStart, AppColors.buttonRedEnd],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                )
+                .highContrastEdge(Circle())
+                .shadow(color: Color.black.opacity(0.2), radius: 10, x: 0, y: 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Contact EZ Inflatables")
+        .sheet(isPresented: $showingContact) {
+            ContactView()
+        }
+    }
+}

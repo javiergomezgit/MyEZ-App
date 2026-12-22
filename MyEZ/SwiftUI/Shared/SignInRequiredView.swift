@@ -55,5 +55,11 @@ struct SignInRequiredView: View {
             .padding(.horizontal, 28)
             .padding(.bottom, 100) // clears the 75pt custom tab bar
         }
+        // Contact needs no Firebase session, so it stays reachable for guests.
+        .overlay(alignment: .bottomTrailing) {
+            ContactFloatingButton()
+                .padding(.trailing, 20)
+                .padding(.bottom, 95) // clears the 75pt custom tab bar
+        }
     }
 }
