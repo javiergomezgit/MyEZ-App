@@ -30,8 +30,8 @@ struct MyEZView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
                     rankHeader
-                    productsSection
                     TopUsersCard(topUsers: viewModel.topUsers, monthlyPlace: viewModel.monthlyPlace, monthlyScore: viewModel.monthlyScore, isLoading: viewModel.isLoadingLeaderboard, headerColor: rankTheme.accent, headerTextColor: rankTheme.base, title: monthTitle, prize: prizeVM.prize, onPrizeTap: { showingMonthlyPrize = true })
+                    productsSection
                         .padding(.bottom, 100)
                 }
                 .padding(.top, 12)
@@ -257,13 +257,9 @@ struct TopUsersCard: View {
     let prize: MonthlyPrizeViewModel.PrizeItem?
     let onPrizeTap: () -> Void
 
+    /// Collapsed by default: the card shows the prize and where the viewer stands, and the full
+    /// table only on request. Expanded, it used to push everything else off the first screen.
     @State private var isShowingAll = false
-
-    /// Display-only cap, not the feed's. `MyEZViewModel` already limits the leaderboard to its
-    /// top five; this collapses it further to three so the table stops owning the whole screen.
-    private var visibleUsers: [MyEZViewModel.TopUserDisplay] {
-        isShowingAll ? topUsers : Array(topUsers.prefix(3))
-    }
 
     private static func ordinalString(_ value: Int) -> String {
         let tens = (value / 10) % 10
@@ -306,63 +302,73 @@ struct TopUsersCard: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 12)
 
-            VStack(spacing: 12) {
-                HStack {
-                    Text("PLACE")
-                        .frame(width: 72, alignment: .leading)
-                    Text("SCORE")
-                        .frame(width: 80, alignment: .leading)
-                    Text("NAME")
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(AppColors.textSecondary)
-                .padding(.horizontal, 6)
-
-                if topUsers.isEmpty {
-                    Text("No leaderboard data yet.")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(AppColors.textMuted)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 8)
-                } else {
-                    ForEach(visibleUsers) { user in
-                        TopUserRow(
-                            place: "\(user.place)",
-                            score: user.scoreText,
-                            display: user.displayText,
-                            medal: user.medal
-                        )
-                    }
-
-                    if topUsers.count > 3 {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.2)) { isShowingAll.toggle() }
-                        } label: {
-                            Text(isShowingAll ? "Show less" : "Show all \(topUsers.count)")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(AppColors.logoTint)
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 14)
-
             summaryBanner
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 14, weight: .medium))
-                Text("Pull to refresh")
-                    .font(.system(size: 15, weight: .medium))
+            if isShowingAll {
+                VStack(spacing: 12) {
+                    HStack {
+                        Text("PLACE")
+                            .frame(width: 72, alignment: .leading)
+                        Text("SCORE")
+                            .frame(width: 80, alignment: .leading)
+                        Text("NAME")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(AppColors.textSecondary)
+                    .padding(.horizontal, 6)
+
+                    if topUsers.isEmpty {
+                        Text("No leaderboard data yet.")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(AppColors.textMuted)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 8)
+                    } else {
+                        ForEach(topUsers) { user in
+                            TopUserRow(
+                                place: "\(user.place)",
+                                score: user.scoreText,
+                                display: user.displayText,
+                                medal: user.medal
+                            )
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 14)
             }
-            .foregroundColor(AppColors.textSecondary)
-            .padding(.vertical, 14)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isShowingAll.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(isShowingAll ? "Hide all users" : "Show all users")
+                        .font(.system(size: 15, weight: .semibold))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .bold))
+                        .rotationEffect(.degrees(isShowingAll ? 180 : 0))
+                }
+                .foregroundColor(AppColors.logoTint)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isShowingAll ? "Collapses the leaderboard" : "Shows every ranked user")
+
+            if isShowingAll {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 14, weight: .medium))
+                    Text("Pull to refresh")
+                        .font(.system(size: 15, weight: .medium))
+                }
+                .foregroundColor(AppColors.textSecondary)
+                .padding(.bottom, 14)
+            }
         }
         .sceneCard(cornerRadius: 22, fillColor: AppColors.surfacePrimary)
     }
