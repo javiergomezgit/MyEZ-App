@@ -51,10 +51,12 @@ struct RanksView: View {
 }
 
 private struct RankRow: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     let tier: RanksView.RankTier
     let isCurrentRank: Bool
 
     private var theme: RankTheme { RankTheme.forRank(tier.key) }
+    private var isHighContrast: Bool { contrast == .increased }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -66,12 +68,12 @@ private struct RankRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(tier.name.uppercased())
                     .font(.system(size: 15, weight: .heavy))
-                    .foregroundColor(isCurrentRank ? .white : AppColors.textPrimary)
+                    .foregroundColor(isCurrentRank ? AppColors.onRank : AppColors.textPrimary)
                     .tracking(0.4)
 
                 Text(tier.threshold)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(isCurrentRank ? .white.opacity(0.75) : AppColors.textSecondary)
+                    .foregroundColor(isCurrentRank ? AppColors.onRank.opacity(isHighContrast ? 1 : 0.75) : AppColors.textSecondary)
             }
 
             Spacer()
@@ -79,11 +81,14 @@ private struct RankRow: View {
             if isCurrentRank {
                 Text("YOUR RANK")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(AppColors.onRank)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(
                         Capsule().fill(.white.opacity(0.25))
+                    )
+                    .overlay(
+                        Capsule().strokeBorder(AppColors.onRank, lineWidth: isHighContrast ? 1 : 0)
                     )
             }
         }
@@ -95,12 +100,12 @@ private struct RankRow: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(
-                            isCurrentRank ? theme.accent : AppColors.borderSubtle,
-                            lineWidth: isCurrentRank ? 0 : 0.7
+                            isCurrentRank ? AppColors.textPrimary : AppColors.borderSubtle,
+                            lineWidth: isCurrentRank ? (isHighContrast ? 2 : 0) : contrast.cardBorderWidth
                         )
                 )
                 .shadow(
-                    color: isCurrentRank ? theme.accent.opacity(0.35) : Color.black.opacity(0.05),
+                    color: isCurrentRank ? theme.accent.opacity(isHighContrast ? 0 : 0.35) : Color.black.opacity(0.05),
                     radius: isCurrentRank ? 12 : 4,
                     x: 0, y: isCurrentRank ? 6 : 2
                 )

@@ -117,7 +117,7 @@ struct ForcedUpdateView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 64, height: 64)
-                    .foregroundColor(AppColors.buttonBlueEnd)
+                    .foregroundColor(AppColors.logoTint)
 
                 VStack(spacing: 10) {
                     Text("Update Required")
@@ -147,6 +147,7 @@ struct ForcedUpdateView: View {
                             )
                         )
                         .clipShape(Capsule())
+                        .highContrastEdge(Capsule())
                 }
                 .buttonStyle(.plain)
 

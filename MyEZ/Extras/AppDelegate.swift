@@ -229,6 +229,7 @@ struct CustomTabBar: View {
     static let barHeight: CGFloat = 75
 
     @Binding var selectedTab: RootTab
+    @Environment(\.colorSchemeContrast) private var contrast
     private var barHeight: CGFloat { Self.barHeight }
 
     var body: some View {
@@ -237,7 +238,7 @@ struct CustomTabBar: View {
                 .ignoresSafeArea(edges: .bottom)
                 .overlay(
                     Rectangle()
-                        .frame(height: 0.5)
+                        .frame(height: contrast == .increased ? 1 : 0.5)
                         .foregroundColor(AppColors.borderSubtle),
                     alignment: .top
                 )
@@ -281,6 +282,7 @@ struct TabBarButton: View {
                             Capsule()
                                 .stroke(Color.white.opacity(0.18), lineWidth: 1)
                         )
+                        .highContrastEdge(Capsule())
                 }
                 Image(systemName: systemImage)
                     .font(.system(size: 20, weight: .regular))
@@ -310,6 +312,7 @@ struct MyEZTabButton: View {
                             Circle()
                                 .stroke(Color.white.opacity(0.18), lineWidth: 1)
                         )
+                        .highContrastEdge(Circle())
                 } else {
                     Circle()
                         .fill(AppColors.surfacePrimary)
@@ -324,7 +327,7 @@ struct MyEZTabButton: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 29, height: 29)
-                    .foregroundColor(isSelected ? .white : AppColors.buttonBlueEnd)
+                    .foregroundColor(isSelected ? .white : AppColors.logoTint)
             }
         }
         .buttonStyle(.plain)

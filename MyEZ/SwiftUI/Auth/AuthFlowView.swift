@@ -75,6 +75,7 @@ struct GetStartedView: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(fill)
             )
+            .highContrastEdge(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -111,7 +112,7 @@ struct LoginView: View {
                             Text("Don't have an account?")
                                 .foregroundColor(AppColors.textSecondary)
                             Text("Sign Up")
-                                .foregroundColor(AppColors.accentRed)
+                                .foregroundColor(AppColors.accentRedText)
                                 .fontWeight(.semibold)
                         }
                         .font(.system(size: 15))
@@ -137,7 +138,7 @@ struct LoginView: View {
                         showForgotPassword = true
                     }
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(AppColors.accentRed)
+                    .foregroundColor(AppColors.accentRedText)
                 }
 
                 Button {
@@ -152,6 +153,7 @@ struct LoginView: View {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .fill(AppColors.buttonBlueStart)
                         )
+                        .highContrastEdge(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .disabled(viewModel.isLoading)
                 .padding(.top, 6)
@@ -215,7 +217,7 @@ struct SignupView: View {
                             Text("Already have an account?")
                                 .foregroundColor(AppColors.textSecondary)
                             Text("Sign In")
-                                .foregroundColor(AppColors.accentRed)
+                                .foregroundColor(AppColors.accentRedText)
                                 .fontWeight(.semibold)
                         }
                         .font(.system(size: 15))
@@ -251,6 +253,7 @@ struct SignupView: View {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .fill(AppColors.buttonRedStart)
                         )
+                        .highContrastEdge(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .disabled(viewModel.isLoading)
                 .padding(.top, 6)

@@ -20,6 +20,7 @@ let walkthroughFleetItems: [FleetItem] = [
 // MARK: - Sub-views
 
 private struct FleetCardView: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     let item: FleetItem
 
     var body: some View {
@@ -48,7 +49,7 @@ private struct FleetCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(AppColors.borderSubtle, lineWidth: 0.7)
+                .stroke(AppColors.borderSubtle, lineWidth: contrast.cardBorderWidth)
         )
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 3)
     }

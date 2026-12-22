@@ -8,7 +8,7 @@ private struct RankCircleView: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(AppColors.accentRed, lineWidth: 3)
+                .stroke(AppColors.accentRedText, lineWidth: 3)
                 .frame(width: 160, height: 160)
             VStack(spacing: 4) {
                 Text("RANK")
@@ -40,7 +40,7 @@ private struct RankProgressView: View {
                         .fill(AppColors.borderSubtle)
                         .frame(height: 8)
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(AppColors.accentRed)
+                        .fill(AppColors.accentRedText)
                         .frame(width: geo.size.width * progress, height: 8)
                 }
             }
@@ -75,10 +75,10 @@ private struct RankBarChartView: View {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(AppColors.accentRed)
+                    .foregroundColor(AppColors.accentRedText)
                 Text("Heavier = higher rank")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(AppColors.accentRed)
+                    .foregroundColor(AppColors.accentRedText)
             }
 
             // Bar chart
@@ -86,14 +86,14 @@ private struct RankBarChartView: View {
                 ForEach(Array(zip(bars, barHeights)), id: \.0.label) { bar, height in
                     VStack(spacing: 6) {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(bar.isCurrent ? AppColors.accentRed : Color(UIColor.systemGray5))
+                            .fill(bar.isCurrent ? AppColors.accentRedText : Color(UIColor.systemGray5))
                             .frame(width: 72, height: height)
 
                         Text(bar.threshold)
                             .font(.system(size: 13, weight: bar.isCurrent ? .bold : .regular))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
-                            .foregroundColor(bar.isCurrent ? AppColors.accentRed : AppColors.textSecondary)
+                            .foregroundColor(bar.isCurrent ? AppColors.accentRedText : AppColors.textSecondary)
 
                         Text(bar.shortName)
                             .font(.system(size: 12, weight: bar.isCurrent ? .semibold : .regular))
@@ -126,7 +126,7 @@ struct WalkthroughPage2: View {
                 // Current rank badge
                 Text("RANK 2 OF 7 — FLYWEIGHT")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(AppColors.accentRed)
+                    .foregroundColor(AppColors.accentRedText)
                     .tracking(0.4)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 9)

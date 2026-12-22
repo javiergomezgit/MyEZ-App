@@ -139,6 +139,7 @@ struct SignedOutProductsMessage: View {
 }
 
 struct UnitCard: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     let unit: MyEZViewModel.UnitDisplayItem
 
     var body: some View {
@@ -184,7 +185,7 @@ struct UnitCard: View {
                 .fill(AppColors.surfacePrimary)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(AppColors.borderSubtle, lineWidth: 0.7)
+                        .stroke(AppColors.borderSubtle, lineWidth: contrast.cardBorderWidth)
                 )
                 .shadow(color: Color.black.opacity(0.07), radius: 6, x: 0, y: 3)
         )
@@ -355,7 +356,7 @@ struct TopUsersCard: View {
                     if let expiry = prize?.expiryLabel {
                         Text(expiry)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(prize?.isExpiringSoon == true ? AppColors.buttonRedEnd : AppColors.textMuted)
+                            .foregroundColor(prize?.isExpiringSoon == true ? AppColors.alertText : AppColors.textMuted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -385,11 +386,11 @@ struct TopUsersCard: View {
                     Text("I'm in ")
                         .foregroundColor(AppColors.textPrimary)
                     + Text(Self.ordinalString(monthlyPlace) + " place")
-                        .foregroundColor(AppColors.accentRed)
+                        .foregroundColor(AppColors.accentRedText)
                     + Text(" for the month with ")
                         .foregroundColor(AppColors.textPrimary)
                     + Text("\(monthlyScore) pts")
-                        .foregroundColor(AppColors.accentRed)
+                        .foregroundColor(AppColors.accentRedText)
                     + Text(".")
                         .foregroundColor(AppColors.textPrimary)
                 )
@@ -502,6 +503,7 @@ struct DownloadUnitSheet: View {
                     .background(AppColors.buttonBlueStart)
                     .foregroundColor(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .highContrastEdge(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 } else if linkErrorMessage != nil {
                     Button("Contact Us") {
                         guard let topVC = UIApplication.shared.topMostViewController() else { return }
@@ -517,6 +519,7 @@ struct DownloadUnitSheet: View {
                     .background(AppColors.buttonRedStart)
                     .foregroundColor(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .highContrastEdge(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
 
                 Button("Download Manual") {
@@ -584,10 +587,11 @@ struct DownloadUnitSheet: View {
 // MARK: - Monthly Prize Sheet
 
 struct MonthlyPrizeSheet: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     @StateObject private var vm = MonthlyPrizeViewModel()
 
-    private let gradientTop    = Color(hex: "FF6B6B")
-    private let gradientBottom = Color(hex: "FF9F43")
+    private let gradientTop    = AppColors.prizeGradientTop
+    private let gradientBottom = AppColors.prizeGradientBottom
     private var imageSide: CGFloat { UIScreen.main.bounds.width - 40 }
 
     var body: some View {
@@ -608,7 +612,7 @@ struct MonthlyPrizeSheet: View {
                             .scaleEffect(1.4)
                         Text("Loading prize...")
                             .font(.system(size: 15, weight: .medium))
-                            .foregroundColor(.white.opacity(0.85))
+                            .foregroundColor(.white.opacity(contrast == .increased ? 1 : 0.85))
                     }
                 } else if let prize = vm.prize {
                     ScrollView(showsIndicators: false) {
@@ -620,7 +624,7 @@ struct MonthlyPrizeSheet: View {
                                     .font(.system(size: 52))
                                 Text("Monthly Prize")
                                     .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(.white.opacity(0.8))
+                                    .foregroundColor(.white.opacity(contrast == .increased ? 1 : 0.8))
                                     .kerning(2)
                                     .textCase(.uppercase)
                                 Text("TOP BUYER WINS FREE!")
@@ -699,7 +703,7 @@ struct MonthlyPrizeSheet: View {
                                             Text(expiry)
                                                 .font(.system(size: 13, weight: .medium))
                                         }
-                                        .foregroundColor(prize.isExpiringSoon ? AppColors.accentRed : AppColors.textMuted)
+                                        .foregroundColor(prize.isExpiringSoon ? AppColors.accentRedText : AppColors.textMuted)
                                     }
                                 }
                                 .padding(20)
@@ -717,7 +721,7 @@ struct MonthlyPrizeSheet: View {
                             .font(.system(size: 52))
                         Text("No prize announced yet.\nCheck back soon!")
                             .font(.system(size: 15, weight: .medium))
-                            .foregroundColor(.white.opacity(0.85))
+                            .foregroundColor(.white.opacity(contrast == .increased ? 1 : 0.85))
                             .multilineTextAlignment(.center)
                     }
                 }

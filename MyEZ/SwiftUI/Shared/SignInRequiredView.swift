@@ -17,7 +17,7 @@ struct SignInRequiredView: View {
             VStack(spacing: 20) {
                 Image(systemName: "lock")
                     .font(.system(size: 34, weight: .regular))
-                    .foregroundColor(AppColors.buttonBlueEnd)
+                    .foregroundColor(AppColors.logoTint)
 
                 VStack(spacing: 8) {
                     Text("Sign in to see \(feature)")
@@ -46,6 +46,7 @@ struct SignInRequiredView: View {
                             )
                         )
                         .clipShape(Capsule())
+                        .highContrastEdge(Capsule())
                 }
                 .buttonStyle(.plain)
             }

@@ -76,7 +76,7 @@ struct ContactView: View {
 
             ContactMethodRow(
                 iconName: "envelope",
-                iconTint: AppColors.accentBlue,
+                iconTint: AppColors.accentBlueText,
                 title: "Email",
                 subtitle: "info@ezinflatables.com",
                 action: { sendEmail(email: "info@ezinflatables.com", name: "EZ Inflatables") }

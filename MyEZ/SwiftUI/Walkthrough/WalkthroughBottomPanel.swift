@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Shared floating bottom panel used by every walkthrough page.
 struct WalkthroughBottomPanel: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     @Binding var index: Int
     let totalPages: Int
     let title: String
@@ -27,9 +28,9 @@ struct WalkthroughBottomPanel: View {
                     Spacer()
                     HStack(spacing: 6) {
                         ForEach(0..<totalPages, id: \.self) { i in
-                            Circle()
-                                .fill(i == index ? AppColors.accentRed : AppColors.borderStrong)
-                                .frame(width: i == index ? 8 : 7, height: i == index ? 8 : 7)
+                            Capsule()
+                                .fill(i == index ? AppColors.accentRedText : AppColors.borderStrong)
+                                .frame(width: i == index ? (contrast == .increased ? 18 : 8) : 7, height: i == index ? 8 : 7)
                         }
                     }
                     Spacer()
@@ -46,6 +47,7 @@ struct WalkthroughBottomPanel: View {
                             RoundedRectangle(cornerRadius: 32, style: .continuous)
                                 .fill(AppColors.accentRed)
                         )
+                        .highContrastEdge(RoundedRectangle(cornerRadius: 32, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 4)
@@ -64,9 +66,9 @@ struct WalkthroughBottomPanel: View {
 
                     HStack(spacing: 6) {
                         ForEach(0..<totalPages, id: \.self) { i in
-                            Circle()
-                                .fill(i == index ? AppColors.accentRed : AppColors.borderStrong)
-                                .frame(width: i == index ? 8 : 7, height: i == index ? 8 : 7)
+                            Capsule()
+                                .fill(i == index ? AppColors.accentRedText : AppColors.borderStrong)
+                                .frame(width: i == index ? (contrast == .increased ? 18 : 8) : 7, height: i == index ? 8 : 7)
                         }
                     }
 
@@ -75,7 +77,7 @@ struct WalkthroughBottomPanel: View {
                     Button(action: { index += 1 }) {
                         Image(systemName: "arrow.right")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(AppColors.accentRed)
+                            .foregroundColor(AppColors.accentRedText)
                     }
                 }
                 .padding(.top, 6)

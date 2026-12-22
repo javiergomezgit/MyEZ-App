@@ -74,7 +74,7 @@ private struct YouRowView: View {
             Spacer()
             Text("310 pts")
                 .font(.system(size: 14, weight: .bold))
-                .foregroundColor(AppColors.accentRed)
+                .foregroundColor(AppColors.accentRedText)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
@@ -90,6 +90,7 @@ private struct YouRowView: View {
 // MARK: - Page View
 
 struct WalkthroughPage3: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     @Binding var index: Int
     let totalPages: Int
 
@@ -132,7 +133,7 @@ struct WalkthroughPage3: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(AppColors.borderSubtle, lineWidth: 0.7)
+                        .stroke(AppColors.borderSubtle, lineWidth: contrast.cardBorderWidth)
                 )
                 .shadow(color: Color.black.opacity(0.06), radius: 12, x: 0, y: 4)
                 .padding(.horizontal, 20)

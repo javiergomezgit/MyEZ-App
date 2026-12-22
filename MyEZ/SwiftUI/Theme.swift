@@ -30,6 +30,19 @@ enum AppColors {
 
     static let buttonGhostFill = Color("buttonGhostFill")
 
+    /// Red and blue used as text, icons or marks on a surface. They match the fill colors above
+    /// until Increase Contrast is on, when fills go darker and these go lighter in dark mode.
+    static let accentRedText = Color("accentRedText")
+    static let accentBlueText = Color("accentBlueText")
+    static let alertText = Color("alertText")
+    static let logoTint = Color("logoTint")
+
+    /// Text on a `RankTheme` accent.
+    static let onRank = Color("onRank")
+
+    static let prizeGradientTop = Color("prizeGradientTop")
+    static let prizeGradientBottom = Color("prizeGradientBottom")
+
     /// Legacy aliases kept to minimize churn while views migrate to the new names.
     static let primary = accentRed
     static let secondary = buttonBlueEnd
@@ -91,7 +104,29 @@ struct SceneBackgroundView: View {
     }
 }
 
+extension ColorSchemeContrast {
+    /// Width of the `borderSubtle` line around cards.
+    var cardBorderWidth: CGFloat { self == .increased ? 1 : 0.7 }
+}
+
+/// Outlines a filled control in dark mode with Increase Contrast on, where the deeper
+/// red and blue fills sit too close to the card behind them.
+struct HighContrastEdgeModifier<S: InsettableShape>: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    let shape: S
+    var isActive = true
+
+    func body(content: Content) -> some View {
+        content.overlay(
+            shape.strokeBorder(Color.white, lineWidth: isActive && contrast == .increased && colorScheme == .dark ? 1 : 0)
+                .allowsHitTesting(false)
+        )
+    }
+}
+
 struct SceneCardModifier: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
     var cornerRadius: CGFloat = 20
     var fillColor: Color = AppColors.surfacePrimary
 
@@ -102,7 +137,7 @@ struct SceneCardModifier: ViewModifier {
                     .fill(fillColor)
                     .overlay(
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .stroke(AppColors.borderSubtle, lineWidth: 0.7)
+                            .stroke(AppColors.borderSubtle, lineWidth: contrast.cardBorderWidth)
                     )
             )
     }
@@ -111,6 +146,10 @@ struct SceneCardModifier: ViewModifier {
 extension View {
     func sceneCard(cornerRadius: CGFloat = 20, fillColor: Color = AppColors.surfacePrimary) -> some View {
         modifier(SceneCardModifier(cornerRadius: cornerRadius, fillColor: fillColor))
+    }
+
+    func highContrastEdge<S: InsettableShape>(_ shape: S, isActive: Bool = true) -> some View {
+        modifier(HighContrastEdgeModifier(shape: shape, isActive: isActive))
     }
 }
 

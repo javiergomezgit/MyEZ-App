@@ -30,6 +30,7 @@ struct DealsView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     @State private var selectedTab: DealsTab = .points
     @State private var blogItem: IdentifiableURL?
@@ -97,6 +98,7 @@ struct DealsView: View {
                     Circle().fill(LinearGradient(colors: [AppColors.buttonRedStart, AppColors.buttonRedEnd],
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                 )
+                .highContrastEdge(Circle())
                 .shadow(color: Color.black.opacity(0.2), radius: 10, x: 0, y: 4)
         }
         .buttonStyle(.plain)
@@ -126,6 +128,7 @@ struct DealsView: View {
                                     : LinearGradient(colors: [Color.clear, Color.clear],
                                                      startPoint: .leading, endPoint: .trailing))
                         )
+                        .highContrastEdge(RoundedRectangle(cornerRadius: 10, style: .continuous), isActive: isSelected)
                 }
                 .buttonStyle(.plain)
             }
@@ -136,7 +139,7 @@ struct DealsView: View {
                 .fill(isLight ? Color.white : AppColors.surfaceSecondary)
                 .overlay(
                     RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .stroke(AppColors.borderSubtle, lineWidth: isLight ? 1 : 0)
+                        .stroke(AppColors.borderSubtle, lineWidth: isLight || contrast == .increased ? 1 : 0)
                 )
         )
     }
@@ -441,7 +444,7 @@ private struct DealCard: View {
                         case .empty:
                             ZStack {
                                 AppColors.surfaceSecondary
-                                ProgressView().tint(AppColors.buttonRedStart)
+                                ProgressView().tint(AppColors.accentRedText)
                             }
                         @unknown default:
                             fallbackImageView
@@ -481,7 +484,7 @@ private struct DealCard: View {
                 if let countdown = deal.countdownLabel {
                     Text(countdown)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(deal.isExpiringSoon ? AppColors.buttonRedEnd : AppColors.textMuted)
+                        .foregroundColor(deal.isExpiringSoon ? AppColors.alertText : AppColors.textMuted)
                         .multilineTextAlignment(.trailing)
                 }
             }
@@ -522,6 +525,7 @@ private struct DealCard: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .stroke(AppColors.borderSubtle, lineWidth: deal.isExpired ? 1 : 0)
                     )
+                    .highContrastEdge(RoundedRectangle(cornerRadius: 12, style: .continuous), isActive: !deal.isExpired)
                 }
                 .buttonStyle(.plain)
                 // An expired offer must not reach checkout. The label alone used to say it was
@@ -558,18 +562,24 @@ private struct DealCard: View {
 // MARK: - Expiry Pill
 
 private struct ExpiryPill: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     let label: String
     let isSoon: Bool
 
     var body: some View {
         Text(label)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundColor(isSoon ? AppColors.buttonRedEnd : AppColors.textMuted)
+            .foregroundColor(isSoon ? AppColors.alertText : AppColors.textMuted)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(
                 Capsule()
-                    .fill((isSoon ? AppColors.buttonRedStart : AppColors.textMuted).opacity(0.10))
+                    .fill((isSoon ? AppColors.buttonRedStart : AppColors.textMuted).opacity(contrast == .increased ? 0 : 0.10))
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(isSoon ? AppColors.alertText : AppColors.textMuted,
+                                  lineWidth: contrast == .increased ? 1 : 0)
             )
     }
 }
@@ -588,7 +598,7 @@ private struct DealsEmptyView: View {
                     .frame(width: 88, height: 88)
                 Image(systemName: "tag.slash.fill")
                     .font(.system(size: 36, weight: .medium))
-                    .foregroundColor(AppColors.buttonRedStart)
+                    .foregroundColor(AppColors.accentRedText)
             }
 
             VStack(spacing: 8) {
@@ -615,6 +625,7 @@ private struct DealsEmptyView: View {
                     ),
                     in: Capsule()
                 )
+                .highContrastEdge(Capsule())
         }
         .padding(32)
         .frame(maxWidth: .infinity)
@@ -656,6 +667,7 @@ private struct DealsFeedbackView: View {
                             )
                         )
                 )
+                .highContrastEdge(Capsule())
                 .foregroundColor(.white)
         }
         .padding(24)

@@ -25,10 +25,10 @@ struct ProfileView: View {
                     }
 
                     profileSection("Account", rows: [
-                        ProfileRow(icon: "person.text.rectangle", title: "My Information", tint: AppColors.accentRed,
+                        ProfileRow(icon: "person.text.rectangle", title: "My Information", tint: AppColors.accentRedText,
                             action: { showingMyInformation = true },
                             isEnabled: viewModel.user != nil),
-                        ProfileRow(icon: "trash", title: "Delete Account", tint: AppColors.accentRed,
+                        ProfileRow(icon: "trash", title: "Delete Account", tint: AppColors.accentRedText,
                             action: { showingDeleteConfirmation = true },
                             isEnabled: viewModel.user != nil)
                     ])
@@ -167,7 +167,7 @@ struct ProfileView: View {
 
                     Text(displayRankTitle)
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(AppColors.buttonBlueEnd)
+                        .foregroundColor(AppColors.logoTint)
                         .textCase(.uppercase)
                 }
 
@@ -358,6 +358,7 @@ struct MyInformationView: View {
                                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                                         .fill(AppColors.buttonBlueStart)
                                 )
+                                .highContrastEdge(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                         .disabled(isSaving)
                         .padding(.top, 8)
@@ -372,7 +373,7 @@ struct MyInformationView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { onDismiss() }
-                        .foregroundColor(AppColors.accentRed)
+                        .foregroundColor(AppColors.accentRedText)
                 }
             }
         }
