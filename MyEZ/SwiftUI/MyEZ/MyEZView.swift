@@ -30,40 +30,9 @@ struct MyEZView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
                     rankHeader
+                    productsSection
                     TopUsersCard(topUsers: viewModel.topUsers, monthlyPlace: viewModel.monthlyPlace, monthlyScore: viewModel.monthlyScore, isLoading: viewModel.isLoadingLeaderboard, headerColor: rankTheme.accent, headerTextColor: rankTheme.base, title: monthTitle, prize: prizeVM.prize, onPrizeTap: { showingMonthlyPrize = true })
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Your Products")
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundColor(AppColors.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        if viewModel.isAuthenticated {
-                            if viewModel.displayUnits.isEmpty {
-                                Text("If your units are not appearing here, please contact us.")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(AppColors.textSecondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            } else {
-                                LazyVGrid(columns: columns, spacing: 14) {
-                                    ForEach(viewModel.displayUnits) { unit in
-                                        UnitCard(unit: unit)
-                                            .onTapGesture { viewModel.select(unit: unit) }
-                                    }
-                                }
-                                .padding(.horizontal, 4)
-                            }
-                        } else {
-                            SignedOutProductsMessage()
-
-                            LazyVGrid(columns: columns, spacing: 14) {
-                                ForEach(0..<3, id: \.self) { _ in
-                                    PlaceholderUnitCard()
-                                }
-                            }
-                        }
-                    }
-                    .padding(.bottom, 100)
+                        .padding(.bottom, 100)
                 }
                 .padding(.top, 12)
             }
@@ -82,6 +51,51 @@ struct MyEZView: View {
             MonthlyPrizeSheet()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// Products sit above the leaderboard: fetching a manual or a photo is a daily errand,
+    /// checking the league table is not. The grid stays on the background rather than inside a
+    /// card — the unit cards are already `surfacePrimary`, so a container of the same fill would
+    /// swallow them.
+    private var productsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Your Products")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(AppColors.textPrimary)
+
+                Spacer()
+
+                if viewModel.isAuthenticated, !viewModel.displayUnits.isEmpty {
+                    Text("\(viewModel.displayUnits.count) units")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(AppColors.textSecondary)
+                }
+            }
+
+            if viewModel.isAuthenticated {
+                if viewModel.displayUnits.isEmpty {
+                    Text("If your units are not appearing here, please contact us.")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(AppColors.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(viewModel.displayUnits) { unit in
+                            UnitCard(unit: unit) { viewModel.select(unit: unit) }
+                        }
+                    }
+                }
+            } else {
+                SignedOutProductsMessage()
+
+                LazyVGrid(columns: columns, spacing: 14) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        PlaceholderUnitCard()
+                    }
+                }
+            }
         }
     }
 
@@ -141,54 +155,70 @@ struct SignedOutProductsMessage: View {
 struct UnitCard: View {
     @Environment(\.colorSchemeContrast) private var contrast
     let unit: MyEZViewModel.UnitDisplayItem
+    let onTap: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(AppColors.surfaceSecondary)
-                .frame(height: 158)
-                .overlay {
-                    if let url = unit.imageURL {
-                        KFImage(url)
-                            .placeholder { ProgressView() }
-                            .fade(duration: 0.3)
-                            .resizable()
-                            .scaledToFit()
-                            .scaleEffect(1.1)
-                    } else {
-                        Image("logoLaunch")
-                            .resizable()
-                            .scaledToFit()
-                            .padding(24)
+        // A Button, not an `.onTapGesture`: a tap gesture carries no button trait, so VoiceOver
+        // never announced these as controls and the files sheet was unreachable with it on.
+        Button(action: onTap) {
+            VStack(spacing: 0) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(AppColors.surfaceSecondary)
+                    .frame(height: 112)
+                    .overlay {
+                        if let url = unit.imageURL {
+                            KFImage(url)
+                                .placeholder { ProgressView() }
+                                .fade(duration: 0.3)
+                                .resizable()
+                                .scaledToFit()
+                                .scaleEffect(1.1)
+                        } else {
+                            Image("logoLaunch")
+                                .resizable()
+                                .scaledToFit()
+                                .padding(18)
+                        }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        // The SKU stands in for a product name: Firebase carries no readable
+                        // name for a unit yet. Swap this for the name when it does.
+                        Text(unit.sku)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(AppColors.textPrimary)
+                            .lineLimit(1)
+
+                        Text("Qty: \(unit.qty)")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(AppColors.textSecondary)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    // Says the card opens something; without it nothing marked these tappable.
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(AppColors.logoTint)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-            VStack(spacing: 2) {
-                Text(unit.sku)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(AppColors.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text("Qty: \(unit.qty)")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(AppColors.textSecondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
             }
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .center)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(AppColors.surfacePrimary)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(AppColors.borderSubtle, lineWidth: contrast.cardBorderWidth)
+                    )
+                    .shadow(color: Color.black.opacity(0.07), radius: 6, x: 0, y: 3)
+            )
         }
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(AppColors.surfacePrimary)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(AppColors.borderSubtle, lineWidth: contrast.cardBorderWidth)
-                )
-                .shadow(color: Color.black.opacity(0.07), radius: 6, x: 0, y: 3)
-        )
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(unit.sku), quantity \(unit.qty)")
+        .accessibilityHint("Opens photos and the manual")
     }
 }
 
@@ -226,6 +256,14 @@ struct TopUsersCard: View {
     let title: String
     let prize: MonthlyPrizeViewModel.PrizeItem?
     let onPrizeTap: () -> Void
+
+    @State private var isShowingAll = false
+
+    /// Display-only cap, not the feed's. `MyEZViewModel` already limits the leaderboard to its
+    /// top five; this collapses it further to three so the table stops owning the whole screen.
+    private var visibleUsers: [MyEZViewModel.TopUserDisplay] {
+        isShowingAll ? topUsers : Array(topUsers.prefix(3))
+    }
 
     private static func ordinalString(_ value: Int) -> String {
         let tens = (value / 10) % 10
@@ -288,13 +326,25 @@ struct TopUsersCard: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 8)
                 } else {
-                    ForEach(topUsers) { user in
+                    ForEach(visibleUsers) { user in
                         TopUserRow(
                             place: "\(user.place)",
                             score: user.scoreText,
                             display: user.displayText,
                             medal: user.medal
                         )
+                    }
+
+                    if topUsers.count > 3 {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) { isShowingAll.toggle() }
+                        } label: {
+                            Text(isShowingAll ? "Show less" : "Show all \(topUsers.count)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(AppColors.logoTint)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
