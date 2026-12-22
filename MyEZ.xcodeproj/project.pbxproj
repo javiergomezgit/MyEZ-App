@@ -29,10 +29,10 @@
 		A518F32CF21449273D7CEE9D /* MyEZViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673BD4755D05AD7853C1F76E /* MyEZViewModel.swift */; };
 		AAAA0001AAAA0001AAAA0001 /* AppUpdateGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */; };
 		AAAA0003AAAA0003AAAA0003 /* SignInRequiredView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */; };
+		AAAA0011AAAA0011AAAA0011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AAAA0010AAAA0010AAAA0010 /* PrivacyInfo.xcprivacy */; };
 		B97706CA828BCA0385813DBA /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30877432D1026706D7E805DA /* AppState.swift */; };
 		BA2F23442141A77D00FB6E84 /* Ailerons-Typeface.otf in Resources */ = {isa = PBXBuildFile; fileRef = BA2F23432141A77D00FB6E84 /* Ailerons-Typeface.otf */; };
 		BA3C7917225FBE2700E3D0A3 /* CloudKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BA3C7916225FBE2700E3D0A3 /* CloudKit.framework */; };
-		AAAA0011AAAA0011AAAA0011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AAAA0010AAAA0010AAAA0010 /* PrivacyInfo.xcprivacy */; };
 		BABFC4BA2195540900C26FF6 /* proxima_nova_reg-webfont.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BABFC4B92195540900C26FF6 /* proxima_nova_reg-webfont.ttf */; };
 		C59C0996DAEEE6F529A27976 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C8EB5BB682575EC87A171A /* AuthService.swift */; };
 		CA0FA5F6B8A880627DF7FFE0 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12DA86A78C49EA20E32684B2 /* SafariView.swift */; };
@@ -73,9 +73,9 @@
 		8766E01BDB7579411E35FDB3 /* RanksView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RanksView.swift; sourceTree = "<group>"; };
 		AAAA0002AAAA0002AAAA0002 /* AppUpdateGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateGate.swift; sourceTree = "<group>"; };
 		AAAA0004AAAA0004AAAA0004 /* SignInRequiredView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInRequiredView.swift; sourceTree = "<group>"; };
+		AAAA0010AAAA0010AAAA0010 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BA2F23432141A77D00FB6E84 /* Ailerons-Typeface.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Ailerons-Typeface.otf"; sourceTree = "<group>"; };
 		BA3C7916225FBE2700E3D0A3 /* CloudKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CloudKit.framework; path = System/Library/Frameworks/CloudKit.framework; sourceTree = SDKROOT; };
-		AAAA0010AAAA0010AAAA0010 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BABFC4B92195540900C26FF6 /* proxima_nova_reg-webfont.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "proxima_nova_reg-webfont.ttf"; sourceTree = "<group>"; };
 		C826A6FCE48478DCB74F2134 /* AuthViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthViewModel.swift; sourceTree = "<group>"; };
 		C99E81B62B3C4B07E49004AD /* WalkthroughView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkthroughView.swift; sourceTree = "<group>"; };

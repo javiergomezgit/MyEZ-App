@@ -15,6 +15,8 @@ final class MiniGameViewModel: ObservableObject {
     static let dailyEZPointCap = 100
 
     @Published var errorMessage: String?
+    // Today's standing, for the Game tab's landing screen. Read-only; nil until loaded.
+    @Published var summary: DaySummary?
     // EZ Points for the last finished game, sent back to the results card. A new id per game.
     @Published var award: GameAward?
 
@@ -98,6 +100,37 @@ final class MiniGameViewModel: ObservableObject {
             total += earned
         }
         return Ledger(ezPoints: total, earnedToday: earnedByDay[today] ?? 0, carryCoins: carry)
+    }
+
+    struct DaySummary: Equatable {
+        let earnedToday: Int
+        let carryCoins: Int
+        let lifetimeEZPoints: Int
+
+        var remainingToday: Int { max(0, MiniGameViewModel.dailyEZPointCap - earnedToday) }
+    }
+
+    /// Replays the saved games through the same ledger the results card uses, without
+    /// writing anything. Guests get zeroes rather than a Firebase read they cannot make.
+    func loadSummary() {
+        guard isSignedIn else {
+            summary = DaySummary(earnedToday: 0, carryCoins: 0, lifetimeEZPoints: 0)
+            return
+        }
+        dbRef.child("users").child(firebaseUID).child("gameScores").child(Self.gameKey)
+            .observeSingleEvent(of: .value, with: { [weak self] snapshot in
+                guard let self = self else { return }
+                let today = Self.dayKey(for: Int(Date().timeIntervalSince1970))
+                let ledger = Self.ledger(for: self.playedGames(in: snapshot.value as? [String: Any] ?? [:]),
+                                         today: today)
+                DispatchQueue.main.async {
+                    self.summary = DaySummary(earnedToday: ledger.earnedToday,
+                                              carryCoins: ledger.carryCoins,
+                                              lifetimeEZPoints: ledger.ezPoints)
+                }
+            }) { error in
+                print("⚠️ Game summary unavailable: \(error.localizedDescription)")
+            }
     }
 
     // 'yyyy-MM-dd' in device time, the day the cap resets on

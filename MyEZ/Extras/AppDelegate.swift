@@ -156,8 +156,9 @@ struct RootTabView: View {
 
     @ViewBuilder
     private var tabContent: some View {
-        // Contact is the only tab that touches no Firebase data, so it is the only one a guest
-        // can use. The rest ask for a sign-in instead of failing with "Permission Denied".
+        // Every tab here is Firebase-backed and gated on a real session; a guest gets a
+        // sign-in prompt rather than "Permission Denied". Contact used to be the exception
+        // and lives behind a button on Profile now — see the Contact floating-button work.
         switch appState.selectedTab {
         case .browse:
             if appState.hasFirebaseSession {
@@ -180,11 +181,12 @@ struct RootTabView: View {
             } else {
                 guestPrompt(for: "your equipment")
             }
-        case .contact:
-            NavigationStack {
-                ContactView()
+        case .game:
+            if appState.hasFirebaseSession {
+                NavigationStack { GameHubView() }
+            } else {
+                guestPrompt(for: "the game")
             }
-            .padding(.horizontal, 20)
         case .profile:
             if appState.hasFirebaseSession {
                 NavigationStack {
@@ -220,7 +222,7 @@ enum RootTab: String {
     case browse
     case deals
     case myez
-    case contact
+    case game
     case profile
 }
 
@@ -247,7 +249,7 @@ struct CustomTabBar: View {
                 TabBarButton(systemImage: "storefront", tab: .browse, selectedTab: $selectedTab)
                 TabBarButton(systemImage: "tag", tab: .deals, selectedTab: $selectedTab)
                 MyEZTabButton(selectedTab: $selectedTab)
-                TabBarButton(systemImage: "ellipsis.message", tab: .contact, selectedTab: $selectedTab)
+                TabBarButton(systemImage: "gamecontroller", tab: .game, selectedTab: $selectedTab)
                 TabBarButton(systemImage: "person", tab: .profile, selectedTab: $selectedTab)
             }
             .padding(.horizontal, 10)
