@@ -159,6 +159,9 @@ struct RootTabView: View {
         // Every tab here is Firebase-backed and gated on a real session; a guest gets a
         // sign-in prompt rather than "Permission Denied". Contact used to be the exception
         // and lives behind a button on Profile now — see the Contact floating-button work.
+        //
+        // No tab is padded here: every screen sets its own 20pt gutter, so cards are the same
+        // width throughout. Padding a tab here as well double-padded it to 40.
         switch appState.selectedTab {
         case .browse:
             if appState.hasFirebaseSession {
@@ -174,10 +177,7 @@ struct RootTabView: View {
             }
         case .myez:
             if appState.hasFirebaseSession {
-                NavigationStack {
-                    MyEZView()
-                }
-                .padding(.horizontal, 20)
+                NavigationStack { MyEZView() }
             } else {
                 guestPrompt(for: "your equipment")
             }
@@ -189,10 +189,7 @@ struct RootTabView: View {
             }
         case .profile:
             if appState.hasFirebaseSession {
-                NavigationStack {
-                    ProfileView(appState: appState)
-                }
-                .padding(.horizontal, 20)
+                NavigationStack { ProfileView(appState: appState) }
             } else {
                 guestPrompt(for: "your profile")
             }

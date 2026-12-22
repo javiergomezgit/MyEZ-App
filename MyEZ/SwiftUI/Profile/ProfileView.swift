@@ -65,9 +65,9 @@ struct ProfileView: View {
             }
             .padding(.horizontal, 20)
         }
-        // No trailing padding: RootTabView already gives the profile tab 20pt either side.
         .overlay(alignment: .bottomTrailing) {
             ContactFloatingButton()
+                .padding(.trailing, 20)
                 .padding(.bottom, 95) // clears the 75pt custom tab bar
         }
         .onAppear { viewModel.refresh() }
