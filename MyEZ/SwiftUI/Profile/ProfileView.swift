@@ -11,6 +11,11 @@ struct ProfileView: View {
     @State private var showingDeleteConfirmation = false
     @State private var isDeletingAccount = false
 
+    /// Read from the bundle so it cannot drift from the shipped build.
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+    }
+
     var body: some View {
         ZStack {
             SceneBackgroundView()
@@ -19,10 +24,6 @@ struct ProfileView: View {
                 VStack(spacing: 22) {
                     header
                     profileCard
-
-                    if viewModel.user != nil {
-                        gameSection
-                    }
 
                     profileSection("Account", rows: [
                         ProfileRow(icon: "person.text.rectangle", title: "My Information", tint: AppColors.accentRedText,
@@ -54,7 +55,7 @@ struct ProfileView: View {
                             isEnabled: true)
                     ])
 
-                    Text("MyEZ Version 1.0.0")
+                    Text("MyEZ Version \(appVersion)")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(AppColors.textMuted)
                         .padding(.top, 4)
@@ -189,24 +190,6 @@ struct ProfileView: View {
         }
         .padding(20)
         .sceneCard(cornerRadius: 22, fillColor: AppColors.surfacePrimary)
-    }
-
-    private var gameSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("GAME")
-                .font(.system(size: 12, weight: .bold))
-                .tracking(1.1)
-                .foregroundColor(AppColors.textSecondary)
-                .padding(.leading, 6)
-
-            HStack(spacing: 10) {
-                statCard(value: "\(viewModel.gameStats.ezPoints)", label: "EZ Points Earned")
-                statCard(value: "\(viewModel.gameStats.bestScore)", label: "Best Score")
-                statCard(value: "\(viewModel.gameStats.gamesPlayed)", label: "Games Played")
-            }
-            .padding(14)
-            .sceneCard(cornerRadius: 20, fillColor: AppColors.surfacePrimary)
-        }
     }
 
     private func statCard(value: String, label: String) -> some View {

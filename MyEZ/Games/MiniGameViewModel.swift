@@ -130,21 +130,48 @@ final class MiniGameViewModel: ObservableObject {
                 guard let self = self else { return }
                 let today = Self.dayKey(for: Int(Date().timeIntervalSince1970))
                 let games = self.playedGames(in: snapshot.value as? [String: Any] ?? [:])
+                // Today comes from the ledger, not from what was credited: it is what drives the
+                // daily cap, so it has to agree with the rule the next game will be awarded by.
                 let ledger = Self.ledger(for: games, today: today)
-                // Day keys are 'yyyy-MM-dd', so the current month is every key sharing today's
-                // first seven characters.
-                let monthPrefix = String(today.prefix(7))
-                let month = ledger.earnedByDay
-                    .filter { $0.key.hasPrefix(monthPrefix) }
-                    .values.reduce(0, +)
-                let summary = Summary(earnedToday: ledger.earnedToday,
-                                      earnedThisMonth: month,
-                                      lifetimeEZPoints: ledger.ezPoints,
-                                      bestScore: games.map(\.score).max() ?? 0,
-                                      gamesPlayed: games.count)
-                DispatchQueue.main.async { self.summary = summary }
+                self.loadAwardedPoints(monthPrefix: String(today.prefix(7))) { [weak self] month, lifetime in
+                    let summary = Summary(earnedToday: ledger.earnedToday,
+                                          earnedThisMonth: month,
+                                          lifetimeEZPoints: lifetime,
+                                          bestScore: games.map(\.score).max() ?? 0,
+                                          gamesPlayed: games.count)
+                    DispatchQueue.main.async { self?.summary = summary }
+                }
             }) { error in
                 print("⚠️ Game summary unavailable: \(error.localizedDescription)")
+            }
+    }
+
+    /// Month and all-time totals come from `pointTransactions` — what the game actually
+    /// credited — rather than from a replay of the saved games.
+    ///
+    /// A replay values every past game at today's rate. Games played before the rate changed
+    /// from 15 to 10 coins per EZ Point were awarded at 15, and those transactions do not move,
+    /// so a replay would claim more points than the player was ever given.
+    private func loadAwardedPoints(monthPrefix: String,
+                                   completion: @escaping (_ month: Int, _ lifetime: Int) -> Void) {
+        dbRef.child("users").child(firebaseUID).child("pointTransactions")
+            .observeSingleEvent(of: .value, with: { [weak self] snapshot in
+                guard let self = self else { return completion(0, 0) }
+                var month = 0, lifetime = 0
+                for case let child as DataSnapshot in snapshot.children {
+                    guard let entry = child.value as? [String: Any],
+                          entry["type"] as? String == Self.gameKey else { continue }
+                    let points = self.intFromAny(entry["score"])
+                    lifetime += points
+                    let doneDate = self.intFromAny(entry["doneDate"])
+                    if doneDate > 0, Self.dayKey(for: doneDate).hasPrefix(monthPrefix) {
+                        month += points
+                    }
+                }
+                completion(month, lifetime)
+            }) { error in
+                print("⚠️ Awarded points unavailable: \(error.localizedDescription)")
+                completion(0, 0)
             }
     }
 

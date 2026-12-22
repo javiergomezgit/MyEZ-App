@@ -17,13 +17,6 @@ final class ProfileViewModel: ObservableObject {
     @Published var editPhone: String = ""
     @Published var editCompanyName: String = ""
     @Published var editZipCode: String = ""
-    @Published var gameStats = GameStats()
-
-    struct GameStats {
-        var gamesPlayed = 0
-        var bestScore = 0
-        var ezPoints = 0
-    }
 
     private lazy var dbRef: DatabaseReference = Database.database().reference()
 
@@ -42,7 +35,6 @@ final class ProfileViewModel: ObservableObject {
         editZipCode = userInformation.zipCode
         loadProfileFromFirebase()
         loadMonthlyPlace()
-        loadGameStats()
     }
 
     private func loadProfileFromFirebase() {
@@ -269,35 +261,6 @@ final class ProfileViewModel: ObservableObject {
                 self.currentUserRank = place > 0 ? place : 0
             }
         })
-    }
-
-    // Read-only summary of users/{uid}/gameScores/minigame, written by MiniGameViewModel.
-    // EZ Points replay the award rule in play order: coins carry until they convert, capped per day.
-    private func loadGameStats() {
-        guard !firebaseUID.isEmpty else { return }
-        dbRef.child("users").child(firebaseUID).child("gameScores").child(MiniGameViewModel.gameKey)
-            .observeSingleEvent(of: .value, with: { [weak self] snapshot in
-                guard let self = self else { return }
-                let games = (snapshot.value as? [String: Any]) ?? [:]
-                let played: [(score: Int, level: Int, playedAt: Int)] = games.values.compactMap { value in
-                    guard let dict = value as? [String: Any], let score = Self.intValue(dict["score"]) else { return nil }
-                    return (score, Self.intValue(dict["level"]) ?? 0, Self.intValue(dict["playedAt"]) ?? 0)
-                }.sorted { $0.playedAt < $1.playedAt }
-
-                let ledger = MiniGameViewModel.ledger(
-                    for: played.map { (score: $0.score, playedAt: $0.playedAt) },
-                    today: MiniGameViewModel.dayKey(for: Int(Date().timeIntervalSince1970))
-                )
-
-                let stats = GameStats(
-                    gamesPlayed: played.count,
-                    bestScore: played.map(\.score).max() ?? 0,
-                    ezPoints: ledger.ezPoints
-                )
-                DispatchQueue.main.async { self.gameStats = stats }
-            }) { error in
-                print("❌ Failed to load game stats: \(error.localizedDescription)")
-            }
     }
 
     private static func intValue(_ value: Any?) -> Int? {
