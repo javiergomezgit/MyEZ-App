@@ -246,7 +246,7 @@ struct CustomTabBar: View {
                 )
 
             HStack(spacing: 22) {
-                TabBarButton(systemImage: "storefront", tab: .browse, selectedTab: $selectedTab)
+                TabBarButton(systemImage: "bag", tab: .browse, selectedTab: $selectedTab)
                 TabBarButton(systemImage: "tag", tab: .deals, selectedTab: $selectedTab)
                 MyEZTabButton(selectedTab: $selectedTab)
                 TabBarButton(systemImage: "gamecontroller", tab: .game, selectedTab: $selectedTab)
