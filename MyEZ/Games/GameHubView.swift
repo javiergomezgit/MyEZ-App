@@ -57,8 +57,7 @@ struct GameHubView: View {
                 Text("Play")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(width: 180, height: 48)
                     .background(
                         Capsule().fill(LinearGradient(colors: [AppColors.buttonRedStart, AppColors.buttonRedEnd],
                                                       startPoint: .leading, endPoint: .trailing))
@@ -182,7 +181,7 @@ struct GameHubView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(AppColors.textMuted)
 
-            Text("Every \(MiniGameViewModel.coinsPerEZPoint) coins earn 1 EZ Point. Coins left over stay banked for your next game, and quitting a run still banks it.")
+            Text("Every \(MiniGameViewModel.coinsPerEZPoint) coins you collect earn 1 EZ Point, up to \(MiniGameViewModel.dailyEZPointCap) EZ Points a day. Points you earn here count toward the monthly leaderboard.")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundColor(AppColors.textSecondary)
         }
