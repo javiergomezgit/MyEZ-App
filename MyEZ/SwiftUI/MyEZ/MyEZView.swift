@@ -8,9 +8,11 @@ struct MyEZView: View {
     @State private var showingRanks = false
     @State private var showingMonthlyPrize = false
 
+    // .top, not the default .center: only units on a live order carry a status strip, so
+    // cards in a row differ in height and a centred short card floats out of line.
     private let columns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
+        GridItem(.flexible(), spacing: 14, alignment: .top),
+        GridItem(.flexible(), spacing: 14, alignment: .top)
     ]
 
     private var rankTheme: RankTheme {
@@ -31,6 +33,7 @@ struct MyEZView: View {
                 VStack(spacing: 22) {
                     rankHeader
                     TopUsersCard(topUsers: viewModel.topUsers, monthlyPlace: viewModel.monthlyPlace, monthlyScore: viewModel.monthlyScore, isLoading: viewModel.isLoadingLeaderboard, headerColor: rankTheme.accent, headerTextColor: rankTheme.base, title: monthTitle, prize: prizeVM.prize, onPrizeTap: { showingMonthlyPrize = true })
+                    ordersSection
                     productsSection
                         .padding(.bottom, 100)
                 }
@@ -51,6 +54,31 @@ struct MyEZView: View {
             MonthlyPrizeSheet()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// One card per unpaid order. Hidden entirely when nothing is owed, so the tab doesn't
+    /// grow an empty "Orders" heading for the many customers who owe nothing.
+    @ViewBuilder
+    private var ordersSection: some View {
+        if viewModel.isAuthenticated, !viewModel.openOrders.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Open Orders")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(AppColors.textPrimary)
+
+                    Spacer()
+
+                    Text("\(viewModel.openOrders.count) unpaid")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(AppColors.textSecondary)
+                }
+
+                ForEach(viewModel.openOrders) { order in
+                    OrderCard(order: order)
+                }
+            }
         }
     }
 
@@ -83,7 +111,10 @@ struct MyEZView: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(viewModel.displayUnits) { unit in
-                            UnitCard(unit: unit) { viewModel.select(unit: unit) }
+                            UnitCard(unit: unit,
+                                     status: viewModel.unitStatuses[unit.sku]) {
+                                viewModel.select(unit: unit)
+                            }
                         }
                     }
                 }
@@ -155,6 +186,8 @@ struct SignedOutProductsMessage: View {
 struct UnitCard: View {
     @Environment(\.colorSchemeContrast) private var contrast
     let unit: MyEZViewModel.UnitDisplayItem
+    /// Absent when the SKU is on no live order — most owned units, most of the time.
+    let status: MyEZViewModel.UnitStatus?
     let onTap: () -> Void
 
     var body: some View {
@@ -205,6 +238,23 @@ struct UnitCard: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 9)
+
+                if let status = status {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ProgressBar(value: status.progress,
+                                    tint: status.stage?.isDelivered == true
+                                        ? AppColors.accentGreen
+                                        : AppColors.accentBlue,
+                                    height: 5)
+
+                        Text(status.text)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(AppColors.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                }
             }
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -217,8 +267,73 @@ struct UnitCard: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(unit.sku), quantity \(unit.qty)")
+        .accessibilityLabel(status.map { "\(unit.sku), quantity \(unit.qty), \($0.text)" }
+                            ?? "\(unit.sku), quantity \(unit.qty)")
         .accessibilityHint("Opens photos and the manual")
+    }
+}
+
+/// An unpaid order. The bar measures **money paid**, not how far along the order is —
+/// the stage bars live on the unit cards and are a separate thing entirely.
+struct OrderCard: View {
+    let order: MyEZViewModel.OrderDisplayItem
+
+    private static func money(_ value: Double, currency: String) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = currency.isEmpty ? "USD" : currency
+        formatter.maximumFractionDigits = value == value.rounded() ? 0 : 2
+        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(order.orderNumber)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundColor(AppColors.textPrimary)
+
+                Spacer()
+
+                Text("\(Self.money(order.balanceDue, currency: order.currency)) due")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(AppColors.accentRedText)
+            }
+
+            ProgressBar(value: order.paidProgress, tint: AppColors.accentGreen)
+
+            HStack {
+                Text("\(Self.money(order.amountPaid, currency: order.currency)) paid")
+                Spacer()
+                Text("of \(Self.money(order.total, currency: order.currency))")
+            }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundColor(AppColors.textSecondary)
+        }
+        .padding(16)
+        .sceneCard(cornerRadius: 20, fillColor: AppColors.surfacePrimary)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Order \(order.orderNumber), \(Self.money(order.balanceDue, currency: order.currency)) still due of \(Self.money(order.total, currency: order.currency))")
+    }
+}
+
+/// A plain capsule bar. Used for both meanings, with a different tint each time, so the
+/// two never look like the same measurement.
+struct ProgressBar: View {
+    let value: Double
+    let tint: Color
+    var height: CGFloat = 8
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(AppColors.surfaceSecondary)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(0, min(1, value)) * geometry.size.width)
+            }
+        }
+        .frame(height: height)
     }
 }
 

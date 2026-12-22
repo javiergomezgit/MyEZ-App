@@ -2,10 +2,18 @@
 
 Draft for Notion #113. Written 2026-12-22.
 
-Feeds two sections of the MyEZ tab that are built but have no data yet:
+Feeds two displays on the MyEZ tab, which measure **different things**:
 
-- **Unpaid order progress** — a progress bar per open order.
-- **Purchase stage per unit** — where each unit a customer bought currently sits.
+- **One progress bar per open order, measuring money.** Fill is
+  `amountPaid ÷ total` — how much of that order the customer has paid, not how far
+  along it is. Several open orders means several bars, one each.
+- **A small progress bar and a status line under each unit, measuring stage.** Fill is
+  the unit's position in the stage list from §2. The status reads "In Production",
+  "Delivered", "Coming 14 Jan" and so on.
+
+Keeping these apart matters: an order can be paid in full and still be weeks from
+shipping, and a unit can be delivered on an order that still carries a balance. One
+bar must never be derived from the other.
 
 > **The stage list in this document is a placeholder.** Every `stage` value below is
 > invented. Nothing should be built against these names. Replace §2 with the real
@@ -28,6 +36,7 @@ orders/
       placedAt      number   epoch seconds, UTC
       updatedAt     number   epoch seconds, UTC — when the job last touched this row
       total         number   12450.00
+      amountPaid    number   8300.00         drives the order progress bar
       balanceDue    number   4150.00         0 when paid in full
       currency      string   "USD"
       etaAt         number   epoch seconds, UTC — omit entirely if unknown
@@ -37,6 +46,7 @@ orders/
           qty       number   2
           unitPrice number   2075.00
           stage     string   stage key — per-unit, may differ from the order's
+          etaAt     number   epoch seconds — this line's date, omit if unknown
 ```
 
 A worked example:
@@ -52,12 +62,13 @@ A worked example:
         "placedAt": 1764547200,
         "updatedAt": 1766361600,
         "total": 12450.00,
+        "amountPaid": 8300.00,
         "balanceDue": 4150.00,
         "currency": "USD",
         "etaAt": 1767456000,
         "lines": {
-          "1": { "sku": "BB2355",   "qty": 2, "unitPrice": 2075.00, "stage": "in_production" },
-          "2": { "sku": "CEZ-SP04", "qty": 1, "unitPrice": 8300.00, "stage": "quality_check" }
+          "1": { "sku": "BB2355",   "qty": 2, "unitPrice": 2075.00, "stage": "in_production", "etaAt": 1767456000 },
+          "2": { "sku": "CEZ-SP04", "qty": 1, "unitPrice": 8300.00, "stage": "quality_check", "etaAt": 1766851200 }
         }
       }
     }
@@ -77,6 +88,15 @@ every historical order.
 **`lines` is a map, not an array.** Firebase has no arrays — a JSON array becomes
 integer keys and reorders badly on partial update. Any stable string works as
 `lineId`: the MySQL line id is ideal.
+
+**`amountPaid` is stored, not derived.** The app could compute `total - balanceDue`,
+but a credit, a partial refund or a rounding difference would then make the bar
+disagree with the balance printed beside it. Write all three and let them be checked
+against each other.
+
+**`etaAt` exists on both the order and the line.** "Coming 14 Jan" is shown per unit,
+and two lines on one order can ship on different dates. The order's `etaAt` is the
+headline date; a line's own value wins for that unit when present.
 
 **Money is a number.** The app has an `intFromAny` helper precisely because existing
 data arrives as `Int`, `Double`, `NSNumber` or `String` interchangeably. Don't extend

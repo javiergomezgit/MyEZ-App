@@ -2,7 +2,96 @@ import Foundation
 import FirebaseDatabase
 import UIKit
 
+/// Where a unit sits in the purchase pipeline.
+///
+/// **These stages are placeholders.** The keys are invented — see `ORDERS-SCHEMA.md` §2.
+/// The real ordered list has not been supplied yet. When it lands, replace the cases and
+/// `label` together; nothing else in the app hard-codes a stage. A stage key that isn't
+/// listed here parses as `nil` and renders as "Status unavailable", never as a wrong bar.
+enum OrderStage: String, CaseIterable {
+    case orderReceived = "order_received"
+    case inProduction = "in_production"
+    case qualityCheck = "quality_check"
+    case readyToShip = "ready_to_ship"
+    case shipped = "shipped"
+    case delivered = "delivered"
+
+    var label: String {
+        switch self {
+        case .orderReceived: return "Order Received"
+        case .inProduction: return "In Production"
+        case .qualityCheck: return "Quality Check"
+        case .readyToShip: return "Ready to Ship"
+        case .shipped: return "Shipped"
+        case .delivered: return "Delivered"
+        }
+    }
+
+    /// Position in the pipeline, 0...1 — the fill of the small bar under a unit.
+    /// This measures progress through the stages, never money.
+    var progress: Double {
+        guard let index = Self.allCases.firstIndex(of: self) else { return 0 }
+        return Double(index + 1) / Double(Self.allCases.count)
+    }
+
+    var isDelivered: Bool { self == .delivered }
+}
+
 final class MyEZViewModel: ObservableObject {
+    /// One line of an order, matched to a unit card by `sku`.
+    struct OrderLine: Identifiable {
+        let id: String
+        let sku: String
+        let qty: Int
+        let stage: OrderStage?
+        let etaAt: Date?
+    }
+
+    /// An order the customer still owes money on.
+    ///
+    /// The bar on this is **money**: how much of the order has been paid. It is deliberately
+    /// unrelated to the stage bars on the units — an order can be paid in full and still be
+    /// weeks from shipping, and a unit can be delivered while its order carries a balance.
+    struct OrderDisplayItem: Identifiable {
+        let id: String
+        let orderNumber: String
+        let total: Double
+        let amountPaid: Double
+        let balanceDue: Double
+        let currency: String
+        let etaAt: Date?
+        let lines: [OrderLine]
+
+        /// `amountPaid ÷ total`, clamped. Read rather than derived from `balanceDue` so a
+        /// credit or refund can't make the bar disagree with the balance shown beside it.
+        var paidProgress: Double {
+            guard total > 0 else { return 0 }
+            return min(1, max(0, amountPaid / total))
+        }
+    }
+
+    /// What one unit card shows beneath its quantity.
+    struct UnitStatus {
+        let stage: OrderStage?
+        let etaAt: Date?
+
+        /// "Delivered", "Coming Jan 14", else the stage's own label.
+        var text: String {
+            guard let stage = stage else { return "Status unavailable" }
+            if stage.isDelivered { return "Delivered" }
+            if let eta = etaAt { return "Coming \(Self.dayFormatter.string(from: eta))" }
+            return stage.label
+        }
+
+        var progress: Double { stage?.progress ?? 0 }
+
+        private static let dayFormatter: DateFormatter = {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "MMM d"
+            return formatter
+        }()
+    }
+
     struct UnitDisplayItem: Identifiable {
         let id = UUID()
         let sku: String
@@ -32,6 +121,12 @@ final class MyEZViewModel: ObservableObject {
     @Published var unitLink: String = ""
     @Published var selectedUnit: UnitDisplayItem?
     @Published var showingDownload = false
+    /// Orders with a balance outstanding, newest first.
+    @Published var openOrders: [OrderDisplayItem] = []
+    /// Stage per SKU, for the chip on a unit card. Keyed by SKU because that is what the
+    /// units grid has — a SKU on more than one order takes the least advanced stage, since
+    /// that is the one the customer is still waiting on.
+    @Published var unitStatuses: [String: UnitStatus] = [:]
 
     private lazy var dbRef: DatabaseReference = Database.database().reference()
 
@@ -44,6 +139,7 @@ final class MyEZViewModel: ObservableObject {
         loadUnitsFromFirebase()
         loadInfoHeader()
         loadTopUsers()
+        loadOrders()
     }
 
     func refreshAll() {
@@ -51,6 +147,7 @@ final class MyEZViewModel: ObservableObject {
         loadUnitsFromFirebase()
         loadInfoHeader()
         loadTopUsers()
+        loadOrders()
     }
 
     func select(unit: UnitDisplayItem) {
@@ -207,6 +304,109 @@ final class MyEZViewModel: ObservableObject {
             self.unitLink = (snapshot?.value as? NSDictionary)?[unit.sku] as? String ?? ""
             DispatchQueue.main.async { self.showingDownload = true }
         }
+    }
+
+    /// Reads `orders/{uid}`. Shape is specified in `ORDERS-SCHEMA.md`; nothing writes it yet,
+    /// so in practice this finds nothing and both displays stay hidden.
+    private func loadOrders() {
+        guard isAuthenticated, !firebaseUID.isEmpty else {
+            openOrders = []
+            unitStatuses = [:]
+            return
+        }
+
+        dbRef.child("orders").child(firebaseUID).getData { [weak self] error, snapshot in
+            guard let self = self else { return }
+            if let error = error {
+                print("⚠️ Orders unavailable: \(error.localizedDescription)")
+                DispatchQueue.main.async {
+                    self.openOrders = []
+                    self.unitStatuses = [:]
+                }
+                return
+            }
+            guard let snapshot = snapshot, snapshot.exists(),
+                  let raw = snapshot.value as? [String: Any] else {
+                DispatchQueue.main.async {
+                    self.openOrders = []
+                    self.unitStatuses = [:]
+                }
+                return
+            }
+
+            var orders: [(order: OrderDisplayItem, placedAt: Int)] = []
+            var statuses: [String: UnitStatus] = [:]
+
+            for (orderId, value) in raw {
+                guard let dict = value as? [String: Any] else { continue }
+                // A cancelled order is neither owed nor coming, so it informs neither display.
+                let status = (dict["status"] as? String ?? "open").lowercased()
+                guard status != "cancelled" else { continue }
+
+                let total = Self.doubleFromAny(dict["total"]) ?? 0
+                let paid = Self.doubleFromAny(dict["amountPaid"]) ?? 0
+                let balance = Self.doubleFromAny(dict["balanceDue"]) ?? max(0, total - paid)
+                let orderEta = Self.dateFromAny(dict["etaAt"])
+
+                let rawLines = dict["lines"] as? [String: Any] ?? [:]
+                let lines: [OrderLine] = rawLines.compactMap { lineId, lineValue in
+                    guard let line = lineValue as? [String: Any],
+                          let sku = line["sku"] as? String else { return nil }
+                    // A line's own date wins; two lines on one order can ship apart.
+                    let eta = Self.dateFromAny(line["etaAt"]) ?? orderEta
+                    let stage = (line["stage"] as? String).flatMap(OrderStage.init(rawValue:))
+
+                    // Least advanced stage wins: it is what the customer is still waiting on.
+                    let candidate = UnitStatus(stage: stage, etaAt: eta)
+                    if let existing = statuses[sku], existing.progress <= candidate.progress {
+                        // keep the existing, less advanced one
+                    } else {
+                        statuses[sku] = candidate
+                    }
+
+                    return OrderLine(id: lineId,
+                                     sku: sku,
+                                     qty: Self.intFromAny(line["qty"] ?? 1) ?? 1,
+                                     stage: stage,
+                                     etaAt: eta)
+                }.sorted { $0.sku < $1.sku }
+
+                // Only unpaid orders get a bar; a settled order has nothing to chase.
+                guard balance > 0.009 else { continue }
+
+                orders.append((OrderDisplayItem(id: orderId,
+                                                orderNumber: dict["orderNumber"] as? String ?? orderId,
+                                                total: total,
+                                                amountPaid: paid,
+                                                balanceDue: balance,
+                                                currency: dict["currency"] as? String ?? "USD",
+                                                etaAt: orderEta,
+                                                lines: lines),
+                               Self.intFromAny(dict["placedAt"] ?? 0) ?? 0))
+            }
+
+            let sorted = orders.sorted { $0.placedAt > $1.placedAt }.map(\.order)
+            DispatchQueue.main.async {
+                self.openOrders = sorted
+                self.unitStatuses = statuses
+                print("✅ Orders loaded: \(sorted.count) unpaid")
+            }
+        }
+    }
+
+    /// Money arrives as Double, Int, NSNumber or String depending on the writer.
+    private static func doubleFromAny(_ value: Any?) -> Double? {
+        switch value {
+        case let number as NSNumber: return number.doubleValue
+        case let text as String: return Double(text)
+        default: return nil
+        }
+    }
+
+    /// Epoch seconds. Zero and negatives mean "unknown", not 1970.
+    private static func dateFromAny(_ value: Any?) -> Date? {
+        guard let seconds = doubleFromAny(value), seconds > 0 else { return nil }
+        return Date(timeIntervalSince1970: seconds)
     }
 
     private static func intFromAny(_ value: Any) -> Int? {
