@@ -70,17 +70,20 @@ private struct RankRow: View {
                     .font(.system(size: 15, weight: .heavy))
                     .foregroundColor(isCurrentRank ? AppColors.onRank : AppColors.textPrimary)
                     .tracking(0.4)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
                 Text(tier.threshold)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(isCurrentRank ? AppColors.onRank.opacity(isHighContrast ? 1 : 0.75) : AppColors.textSecondary)
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
             if isCurrentRank {
                 Text("YOUR RANK")
                     .font(.system(size: 11, weight: .bold))
+                    .fixedSize()
                     .foregroundColor(AppColors.onRank)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
