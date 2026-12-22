@@ -16,7 +16,7 @@ final class MiniGameViewModel: ObservableObject {
 
     @Published var errorMessage: String?
     // Today's standing, for the Game tab's landing screen. Read-only; nil until loaded.
-    @Published var summary: DaySummary?
+    @Published var summary: Summary?
     // EZ Points for the last finished game, sent back to the results card. A new id per game.
     @Published var award: GameAward?
 
@@ -79,9 +79,11 @@ final class MiniGameViewModel: ObservableObject {
 
     // What every game so far is worth, replayed in play order.
     struct Ledger: Equatable {
-        let ezPoints: Int   // EZ Points earned in total
+        let ezPoints: Int    // EZ Points earned in total
         let earnedToday: Int // of those, the ones earned today
         let carryCoins: Int  // coins banked toward the next EZ Point
+        // EZ Points per 'yyyy-MM-dd', so a caller can total any period without replaying again
+        let earnedByDay: [String: Int]
     }
 
     // Coins are never rounded away: a game's leftover coins stay banked and count toward the next
@@ -99,35 +101,48 @@ final class MiniGameViewModel: ObservableObject {
             carry = earnedThisDay + earned >= dailyEZPointCap ? 0 : available - earned * coinsPerEZPoint
             total += earned
         }
-        return Ledger(ezPoints: total, earnedToday: earnedByDay[today] ?? 0, carryCoins: carry)
+        return Ledger(ezPoints: total, earnedToday: earnedByDay[today] ?? 0, carryCoins: carry,
+                      earnedByDay: earnedByDay)
     }
 
-    struct DaySummary: Equatable {
+    struct Summary: Equatable {
         let earnedToday: Int
-        let carryCoins: Int
+        let earnedThisMonth: Int
         let lifetimeEZPoints: Int
+        let bestScore: Int
+        let gamesPlayed: Int
 
         var remainingToday: Int { max(0, MiniGameViewModel.dailyEZPointCap - earnedToday) }
+
+        static let empty = Summary(earnedToday: 0, earnedThisMonth: 0, lifetimeEZPoints: 0,
+                                   bestScore: 0, gamesPlayed: 0)
     }
 
     /// Replays the saved games through the same ledger the results card uses, without
     /// writing anything. Guests get zeroes rather than a Firebase read they cannot make.
     func loadSummary() {
         guard isSignedIn else {
-            summary = DaySummary(earnedToday: 0, carryCoins: 0, lifetimeEZPoints: 0)
+            summary = .empty
             return
         }
         dbRef.child("users").child(firebaseUID).child("gameScores").child(Self.gameKey)
             .observeSingleEvent(of: .value, with: { [weak self] snapshot in
                 guard let self = self else { return }
                 let today = Self.dayKey(for: Int(Date().timeIntervalSince1970))
-                let ledger = Self.ledger(for: self.playedGames(in: snapshot.value as? [String: Any] ?? [:]),
-                                         today: today)
-                DispatchQueue.main.async {
-                    self.summary = DaySummary(earnedToday: ledger.earnedToday,
-                                              carryCoins: ledger.carryCoins,
-                                              lifetimeEZPoints: ledger.ezPoints)
-                }
+                let games = self.playedGames(in: snapshot.value as? [String: Any] ?? [:])
+                let ledger = Self.ledger(for: games, today: today)
+                // Day keys are 'yyyy-MM-dd', so the current month is every key sharing today's
+                // first seven characters.
+                let monthPrefix = String(today.prefix(7))
+                let month = ledger.earnedByDay
+                    .filter { $0.key.hasPrefix(monthPrefix) }
+                    .values.reduce(0, +)
+                let summary = Summary(earnedToday: ledger.earnedToday,
+                                      earnedThisMonth: month,
+                                      lifetimeEZPoints: ledger.ezPoints,
+                                      bestScore: games.map(\.score).max() ?? 0,
+                                      gamesPlayed: games.count)
+                DispatchQueue.main.async { self.summary = summary }
             }) { error in
                 print("⚠️ Game summary unavailable: \(error.localizedDescription)")
             }

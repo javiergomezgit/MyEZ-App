@@ -12,6 +12,8 @@ struct GameHubView: View {
             VStack(spacing: 20) {
                 header
                 todayCard
+                monthCard
+                allTimeCard
                 howItWorks
             }
             .padding(.horizontal, 20)
@@ -96,12 +98,6 @@ struct GameHubView: View {
                      : "Daily cap reached — it resets tomorrow.")
                     .font(.system(size: 13, weight: .regular))
                     .foregroundColor(AppColors.textSecondary)
-
-                if summary.carryCoins > 0 {
-                    Text("\(summary.carryCoins) coins banked toward your next point.")
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundColor(AppColors.textSecondary)
-                }
             } else {
                 Text("Loading…")
                     .font(.system(size: 15, weight: .regular))
@@ -111,6 +107,73 @@ struct GameHubView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .sceneCard()
+    }
+
+    private var monthCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(monthName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(AppColors.textMuted)
+
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(viewModel.summary?.earnedThisMonth ?? 0)")
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundColor(AppColors.textPrimary)
+                Text("EZ Points from the game")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundColor(AppColors.textSecondary)
+            }
+
+            Text("Counts toward this month's leaderboard.")
+                .font(.system(size: 13, weight: .regular))
+                .foregroundColor(AppColors.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .sceneCard()
+    }
+
+    private var allTimeCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("All time")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(AppColors.textMuted)
+
+            HStack(spacing: 0) {
+                statColumn("EZ Points", viewModel.summary?.lifetimeEZPoints ?? 0)
+                divider
+                statColumn("Best score", viewModel.summary?.bestScore ?? 0)
+                divider
+                statColumn("Games", viewModel.summary?.gamesPlayed ?? 0)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .sceneCard()
+    }
+
+    private func statColumn(_ label: String, _ value: Int) -> some View {
+        VStack(spacing: 4) {
+            Text("\(value)")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundColor(AppColors.textPrimary)
+            Text(label)
+                .font(.system(size: 12, weight: .regular))
+                .foregroundColor(AppColors.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(AppColors.borderSubtle)
+            .frame(width: 1, height: 32)
+    }
+
+    private var monthName: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMMM"
+        return formatter.string(from: Date())
     }
 
     private var howItWorks: some View {
