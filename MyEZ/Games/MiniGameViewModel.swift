@@ -7,9 +7,9 @@ import UIKit
 final class MiniGameViewModel: ObservableObject {
     static let gameTitle = "Weekend Warrior"
     static let gameKey = "minigame"
-    // Every 15 coins earn 1 EZ Point. A game's score is its coins, 1:1.
+    // Every 10 coins earn 1 EZ Point. A game's score is its coins, 1:1.
     // Keep in sync with COINS_PER_EZ_POINT in minigame.html.
-    static let coinsPerEZPoint = 15
+    static let coinsPerEZPoint = 10
     // The most EZ Points a player can earn from the game in one day. Keep in sync with
     // DAILY_EZ_POINT_CAP in minigame.html.
     static let dailyEZPointCap = 100
