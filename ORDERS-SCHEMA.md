@@ -2,6 +2,19 @@
 
 Draft for Notion #113. Written 2026-12-22.
 
+> **Settled 2026-12-23 — the path question in §7.1 is closed, the other way.** The backend
+> shipped per-line stages under **`users/{uid}/orders/{orderNo}/lines/{lineId}/stage`**, not
+> under a new top-level `orders/{uid}`. 315 orders and 1,225 units were backfilled for
+> Dec 1–23, plus amounts for 317 orders, and the 10:30 PM job keeps them current. The app now
+> reads that one node for both displays and no longer looks for a top-level node, so the
+> security rule proposed in §4 is not needed. Everything in §2 (stages), §3 (requirements) and
+> §6 (app side) still holds — only the path changed.
+>
+> Two consequences of the backfill, handled in the app: Complete orders came back as far as
+> 2022, so Open Orders excludes any order whose `status` is Complete or cancelled regardless
+> of balance, and stage strips are shown only for units on an order still in motion — a
+> Complete order would otherwise put a full bar under nearly every unit owned.
+
 Feeds two displays on the MyEZ tab, which measure **different things**:
 
 - **One progress bar per open order, measuring money.** Fill is
