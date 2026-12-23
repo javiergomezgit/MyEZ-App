@@ -41,6 +41,7 @@
 		DF4071B59F97FE8E5B1717E4 /* WalkthroughView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C99E81B62B3C4B07E49004AD /* WalkthroughView.swift */; };
 		F78DF0CAC5E40C02D4E518CA /* ContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBEE3772A077021721A278F6 /* ContactView.swift */; };
 		F893697B590481194F309FFE /* MyEZView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D810A485ED03241B4D419B1B /* MyEZView.swift */; };
+		AA11PURCHASEHIST0001BF01 /* PurchaseHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11PURCHASEHIST0001FR01 /* PurchaseHistoryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -83,6 +84,7 @@
 		CBEE3772A077021721A278F6 /* ContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactView.swift; sourceTree = "<group>"; };
 		D58E72E310275DFF6C15C0C8 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		D810A485ED03241B4D419B1B /* MyEZView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyEZView.swift; sourceTree = "<group>"; };
+		AA11PURCHASEHIST0001FR01 /* PurchaseHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchaseHistoryView.swift; sourceTree = "<group>"; };
 		E9DF469611A11F5125227C37 /* AuthenticatedBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticatedBrowserView.swift; sourceTree = "<group>"; };
 		EE8B393BABB0B54CE2CB98A5 /* Pods-MyEZ.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MyEZ.debug.xcconfig"; path = "Target Support Files/Pods-MyEZ/Pods-MyEZ.debug.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -272,6 +274,7 @@
 			isa = PBXGroup;
 			children = (
 				D810A485ED03241B4D419B1B /* MyEZView.swift */,
+				AA11PURCHASEHIST0001FR01 /* PurchaseHistoryView.swift */,
 				673BD4755D05AD7853C1F76E /* MyEZViewModel.swift */,
 				8766E01BDB7579411E35FDB3 /* RanksView.swift */,
 			);
@@ -434,6 +437,7 @@
 				AAAA0003AAAA0003AAAA0003 /* SignInRequiredView.swift in Sources */,
 				297C79BFBDABE898736A3566 /* UIViewController+TopMost.swift in Sources */,
 				F893697B590481194F309FFE /* MyEZView.swift in Sources */,
+				AA11PURCHASEHIST0001BF01 /* PurchaseHistoryView.swift in Sources */,
 				A518F32CF21449273D7CEE9D /* MyEZViewModel.swift in Sources */,
 				225A220B2F3E783A003EEF46 /* UserSession.swift in Sources */,
 				22A608062F36770600773058 /* EmailSender.swift in Sources */,

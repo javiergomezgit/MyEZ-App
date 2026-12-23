@@ -35,6 +35,7 @@ struct MyEZView: View {
                     TopUsersCard(topUsers: viewModel.topUsers, monthlyPlace: viewModel.monthlyPlace, monthlyScore: viewModel.monthlyScore, isLoading: viewModel.isLoadingLeaderboard, headerColor: rankTheme.accent, headerTextColor: rankTheme.base, title: monthTitle, prize: prizeVM.prize, onPrizeTap: { showingMonthlyPrize = true })
                     ordersSection
                     productsSection
+                    purchaseHistoryLink
                         .padding(.bottom, 100)
                 }
                 .padding(.top, 12)
@@ -54,6 +55,46 @@ struct MyEZView: View {
             MonthlyPrizeSheet()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// The ledger behind the grid above. A link rather than a section: it is a reference you
+    /// look up occasionally, and the list can run to hundreds of lines.
+    @ViewBuilder
+    private var purchaseHistoryLink: some View {
+        if viewModel.isAuthenticated {
+            NavigationLink {
+                PurchaseHistoryView()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(AppColors.logoTint)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Purchase History")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(AppColors.textPrimary)
+
+                        Text("Every line you have bought, and the points it earned")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(AppColors.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(AppColors.textMuted)
+                }
+                .padding(16)
+                .sceneCard(cornerRadius: 20, fillColor: AppColors.surfacePrimary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Purchase History")
+            .accessibilityHint("Opens every product line you have bought")
         }
     }
 
