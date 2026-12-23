@@ -46,7 +46,9 @@ struct MyEZView: View {
         .onAppear { viewModel.load(); prizeVM.load() }
         .sheet(isPresented: $viewModel.showingDownload) {
             if let unit = viewModel.selectedUnit {
-                DownloadUnitSheet(unit: unit, manualLink: viewModel.manualLink)
+                DownloadUnitSheet(unit: unit,
+                                  manualLink: viewModel.manualLink,
+                                  unitLink: viewModel.unitLink)
                     .presentationDetents([.medium])
                     .presentationDragIndicator(.visible)
             }
@@ -295,6 +297,13 @@ struct UnitCard: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.bottom, 10)
+                } else {
+                    // Nothing in motion means the unit is theirs: it arrived, or it never had
+                    // a live order. Say so rather than leaving the card to trail off — an
+                    // unmarked card next to a marked one reads as missing information.
+                    ownedBadge
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 10)
                 }
             }
             .background(
@@ -309,8 +318,29 @@ struct UnitCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(status.map { "\(unit.sku), quantity \(unit.qty), \($0.text)" }
-                            ?? "\(unit.sku), quantity \(unit.qty)")
+                            ?? "\(unit.sku), quantity \(unit.qty), owned")
         .accessibilityHint("Opens photos and the manual")
+    }
+
+    /// Sits where the stage strip sits, so the two never appear at once and the card is the
+    /// same height either way.
+    private var ownedBadge: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 12, weight: .bold))
+
+            Text("Owned")
+                .font(.system(size: 11, weight: .bold))
+                .tracking(0.3)
+        }
+        .foregroundColor(AppColors.accentGreen)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(
+            Capsule().fill(AppColors.accentGreen.opacity(0.12))
+        )
+        .highContrastEdge(Capsule())
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -667,12 +697,24 @@ struct TopUserRow: View {
 struct DownloadUnitSheet: View {
     let unit: MyEZViewModel.UnitDisplayItem
     let manualLink: String
+    /// `unitsLink/{SKU}` from Firebase, already fetched by the view model before this sheet
+    /// opens. The sheet used to ignore it and call the Railway Odoo API for a Dropbox link
+    /// instead; that service answers `{"error":"Could not retrieve shared link"}` for every
+    /// SKU, so the button never appeared. Firebase is the source now — the app does not talk
+    /// to Dropbox.
+    let unitLink: String
 
-    @State private var unitLink: String = ""
-    @State private var isLoadingLink: Bool = true
     @State private var showingLinkAlert: Bool = false
-    @State private var linkErrorMessage: String?
     @State private var showingManualPDF: Bool = false
+
+    /// The files link when there is one, otherwise the product image. Both are pre-populated
+    /// in Firebase; only the label changes, so the sheet never offers a dead button.
+    private var resolvedLink: String {
+        if !unitLink.isEmpty { return unitLink }
+        return unit.imageURL?.absoluteString ?? ""
+    }
+
+    private var isFilesLink: Bool { !unitLink.isEmpty }
 
     var body: some View {
         ZStack {
@@ -702,12 +744,8 @@ struct DownloadUnitSheet: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(AppColors.textPrimary)
 
-                if isLoadingLink {
-                    ProgressView("Generating download link...")
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                } else if !unitLink.isEmpty {
-                    Button("Download Files") {
+                if !resolvedLink.isEmpty {
+                    Button(isFilesLink ? "Download Files" : "Download Image") {
                         showingLinkAlert = true
                     }
                     .frame(maxWidth: .infinity)
@@ -716,7 +754,7 @@ struct DownloadUnitSheet: View {
                     .foregroundColor(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .highContrastEdge(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                } else if linkErrorMessage != nil {
+                } else {
                     Button("Contact Us") {
                         guard let topVC = UIApplication.shared.topMostViewController() else { return }
                         EmailSender.shared.presentEmailSender(
@@ -757,40 +795,20 @@ struct DownloadUnitSheet: View {
             .sceneCard(cornerRadius: 24, fillColor: AppColors.surfacePrimary)
             .padding(20)
         }
-        .task {
-            await fetchUnitLink()
-        }
-        .alert("Download Files", isPresented: $showingLinkAlert) {
+        .alert(Text(isFilesLink ? "Download Files" : "Download Image"), isPresented: $showingLinkAlert) {
             Button("Copy Link") {
-                let downloadLink = unitLink.replacingOccurrences(of: "dl=0", with: "dl=1")
+                // A Dropbox share link downloads rather than previews with dl=1.
+                let downloadLink = resolvedLink.replacingOccurrences(of: "dl=0", with: "dl=1")
                 UIPasteboard.general.string = downloadLink
             }
             Button("Go to Website") {
-                guard let url = URL(string: unitLink), !unitLink.isEmpty else { return }
+                guard let url = URL(string: resolvedLink), !resolvedLink.isEmpty else { return }
                 UIApplication.shared.open(url)
             }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("Choose how to access the files for \(unit.sku).")
+            Text("Choose how to access the \(isFilesLink ? "files" : "image") for \(unit.sku).")
         }
-    }
-
-    private func fetchUnitLink() async {
-        guard let url = URL(string: "\(PrivateKeys.baseURLDropbox)\(unit.sku)") else {
-            linkErrorMessage = "Try later or contact the EZ team for more information."
-            isLoadingLink = false
-            return
-        }
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let urlString = json["url"] as? String else {
-            linkErrorMessage = "Try later or contact the EZ team for more information."
-            isLoadingLink = false
-            return
-        }
-        unitLink = urlString
-        linkErrorMessage = nil
-        isLoadingLink = false
     }
 
 }
