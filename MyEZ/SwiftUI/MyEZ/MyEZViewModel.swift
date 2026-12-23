@@ -316,18 +316,13 @@ final class MyEZViewModel: ObservableObject {
             return
         }
 
-        dbRef.child("orders").child(firebaseUID).getData { [weak self] error, snapshot in
+        // `observeSingleEvent`, not `getData`: `getData` fails outright when the client has not
+        // finished connecting, and reports it as "client offline" even when the real cause is a
+        // rejected read. That is exactly what it did here. This form waits for the connection
+        // and sends a denied read to `withCancel` with the true reason.
+        dbRef.child("orders").child(firebaseUID).observeSingleEvent(of: .value, with: { [weak self] snapshot in
             guard let self = self else { return }
-            if let error = error {
-                print("⚠️ Orders unavailable: \(error.localizedDescription)")
-                DispatchQueue.main.async {
-                    self.openOrders = []
-                    self.unitStatuses = [:]
-                }
-                return
-            }
-            guard let snapshot = snapshot, snapshot.exists(),
-                  let raw = snapshot.value as? [String: Any] else {
+            guard snapshot.exists(), let raw = snapshot.value as? [String: Any] else {
                 // The new node doesn't exist yet. `users/{uid}/orders` already carries
                 // balances nightly, so fall back to it for the payment bars; it has no
                 // lines, so unit stages stay empty until the new node ships.
@@ -390,9 +385,14 @@ final class MyEZViewModel: ObservableObject {
             DispatchQueue.main.async {
                 self.openOrders = sorted
                 self.unitStatuses = statuses
-                print("✅ Orders loaded: \(sorted.count) unpaid")
+                print("✅ Orders loaded: \(sorted.count) unpaid of \(raw.count)")
             }
-        }
+        }, withCancel: { [weak self] error in
+            // A denied or failed read is not the same as no orders: the older node may still
+            // be readable, so try it rather than showing nothing.
+            print("⚠️ Orders unavailable: \(error.localizedDescription)")
+            self?.loadLegacyOrders()
+        })
     }
 
     /// `users/{uid}/orders/{orderNo}` = `{createdOn, status, total, paid, balance, updatedAt}`.
@@ -401,10 +401,10 @@ final class MyEZViewModel: ObservableObject {
     /// items, so it can say nothing about stages. Delete this once the backend ships
     /// `orders/{uid}` and has backfilled it.
     private func loadLegacyOrders() {
-        dbRef.child("users").child(firebaseUID).child("orders").getData { [weak self] _, snapshot in
+        dbRef.child("users").child(firebaseUID).child("orders").observeSingleEvent(of: .value, with: { [weak self] snapshot in
             guard let self = self else { return }
-            guard let snapshot = snapshot, snapshot.exists(),
-                  let raw = snapshot.value as? [String: Any] else {
+            guard snapshot.exists(), let raw = snapshot.value as? [String: Any] else {
+                print("⚠️ No legacy orders at users/\(self.firebaseUID)/orders")
                 DispatchQueue.main.async {
                     self.openOrders = []
                     self.unitStatuses = [:]
@@ -435,9 +435,15 @@ final class MyEZViewModel: ObservableObject {
             DispatchQueue.main.async {
                 self.openOrders = sorted
                 self.unitStatuses = [:]
-                print("✅ Orders loaded from the legacy node: \(sorted.count) unpaid")
+                print("✅ Orders loaded from the legacy node: \(sorted.count) unpaid of \(raw.count)")
             }
-        }
+        }, withCancel: { [weak self] error in
+            print("⚠️ Legacy orders unavailable: \(error.localizedDescription)")
+            DispatchQueue.main.async {
+                self?.openOrders = []
+                self?.unitStatuses = [:]
+            }
+        })
     }
 
     /// Money arrives as Double, Int, NSNumber or String depending on the writer.
