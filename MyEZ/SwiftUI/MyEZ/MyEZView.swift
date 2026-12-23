@@ -242,7 +242,7 @@ struct UnitCard: View {
                 if let status = status {
                     VStack(alignment: .leading, spacing: 5) {
                         ProgressBar(value: status.progress,
-                                    tint: status.stage?.isDelivered == true
+                                    tint: status.stage?.isFinished == true
                                         ? AppColors.accentGreen
                                         : AppColors.accentBlue,
                                     height: 5)

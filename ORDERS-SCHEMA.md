@@ -105,27 +105,24 @@ that mess here — write JSON numbers, two decimal places, never strings, never
 
 ---
 
-## 2. Stages — PLACEHOLDER, REPLACE THIS
+## 2. Stages — confirmed
 
-Invented, ordered, for wiring only:
+From the SalesMaster spec, 2026-12-22. Bar fill is step ÷ 5.
 
-| # | key | placeholder label |
-|---|-----|-------------------|
-| 1 | `order_received` | Order Received |
-| 2 | `in_production` | In Production |
-| 3 | `quality_check` | Quality Check |
-| 4 | `ready_to_ship` | Ready to Ship |
-| 5 | `shipped` | Shipped |
-| 6 | `delivered` | Delivered |
+| step | key | label |
+|---|-----|-------|
+| 1 | `not_shipped` | Not Shipped |
+| 2 | `in_progress` | In Progress |
+| 3 | `ready_for_shipment` | Ready for Shipment |
+| 4 | `in_transit` | In Transit |
+| 5 | `complete` | Complete |
 
-The progress bar is `index ÷ count`, so the list must be **ordered** and **complete** —
-every state an order can be in, including the unhappy ones (on hold, back-ordered,
-awaiting deposit). An order that lands on a stage the app doesn't know renders as
-"Status unavailable" rather than a wrong bar.
+`complete` means shipped or picked up. **SalesMaster does not record delivery**, so the app
+never says "Delivered" — it would be claiming knowledge the business doesn't have. The final
+stage reads "Complete".
 
-**What's needed from you:** the real ordered list, each with a key and the label a
-customer should see. Keys lowercase snake_case, stable forever — the label can change
-freely afterwards, the key cannot.
+Implemented in `OrderStage` (`MyEZViewModel.swift`). A key not in this list parses as `nil`
+and renders "Status unavailable" rather than a wrong bar.
 
 ---
 
@@ -245,3 +242,81 @@ Not blocked on the real stages; the display layer is a lookup table.
   a stage chip on each unit card, matched by `lines.sku`.
 
 Sections 2 and 3 of #112 stay blocked until §2 of this document is real.
+
+---
+
+## 7. Answers to the backend's two questions
+
+### 7.1 Path: top-level `orders/{uid}`, not `users/{uid}/orders`
+
+Three reasons, the third being the one that matters:
+
+1. **`users/{uid}` is read whole on every sign-in.** `AuthService.loadOrCreateFirebaseProfile`
+   does `observeSingleEvent` on `users/{uid}`, which pulls down every child — profile,
+   `units`, `transactions`, `rank_update`, and today `orders` too. Orders are the fastest
+   growing of those and none of it is needed at sign-in. Moving them out makes that read
+   smaller every month instead of larger.
+2. **Separate read rules.** Order totals and balances are commercially sensitive and deserve
+   their own rule, rather than inheriting whatever `users/{uid}` ends up with.
+3. **It puts orders out of reach of the app's one destructive write.** See §7.2 — the app has
+   a `setValue` on `users/{uid}`. While it is currently gated, a node that doesn't live under
+   `users/{uid}` cannot be erased by it, today or by some future edit to that code.
+
+Keep writing the current `users/{uid}/orders` until the app ships its reader for the new node.
+The app reads `orders/{uid}` first and falls back to the old node for payment bars, so both
+work during the changeover. Say when `orders/{uid}` is backfilled and the fallback comes out.
+
+### 7.2 Missing balances: yes, the app has one full-record write — but it is gated
+
+The app writes `users/{uid}` wholesale in exactly one place:
+
+`AuthService.swift:189`, in `createFirebaseProfile`, a `setValue` with a fixed starter record:
+`name`, `email`, `createdIn`, `zipCode`, `activeAt`, `typeuser: "minimumweight"`,
+`owned_weight: 0`, `units: {"SKU": 1}`, `company_name`, `createdAt`, `phone`, `fcmTokens`,
+`profile_image_url`, `subscribed`.
+
+`setValue` replaces the node, so if this ran against an existing customer it would erase
+`units`, `transactions`, `owned_weight`, `rank_update` and `orders` in one shot — and reset
+the rank to minimumweight. It is also the origin of the `"SKU": 1` placeholder child.
+
+**It is guarded.** Both callers reach it only when the record is absent: the sign-up path
+(new account), and `loadOrCreateFirebaseProfile`, which calls it from the `else` of
+`if snapshot.exists()`. A *failed* read goes to a separate error closure and does not create.
+So an ordinary sign-in by an existing customer cannot trigger it.
+
+Everything else the app writes is a patch or a leaf: `updateChildValues` for profile fields
+and `subscribed`, and `setValue` on single children (`activeAt`, `profile_image_url`,
+`fcmTokens/{device}`, `gameScores`, `pointTransactions`). **Nothing in the app writes
+`orders` or `units` at all.**
+
+So for the Dec 18 disappearance, in order of likelihood:
+
+1. **Delete Account was used on the test account.** `ProfileViewModel.swift:199` does
+   `removeValue()` on `users/{uid}` — a deliberate, total delete. Signing up again afterwards
+   produces a *new* uid, so the nightly job keeps writing to the old one and the new account
+   looks permanently empty. This fits "disappeared and didn't come back" exactly.
+2. **The order left whatever window the job writes**, or its status changed so it stopped
+   being exported.
+3. **The gated `setValue` fired** because the record genuinely was absent at that moment —
+   which, if it happened, means something else had already removed it.
+
+Worth checking first: does the uid the backend writes to still match the uid the test account
+signs in with? If they differ, cause 1 is confirmed.
+
+**Recommended regardless:** change `createFirebaseProfile` to `updateChildValues`, and drop
+`units`, `owned_weight` and `typeuser` from the starter payload so the app never seeds
+backend-owned fields. The create would then be additive and incapable of erasing anything,
+whatever future edits do to the guard. Small change; worth doing before this grows a second
+caller. Not done yet — it touches auth, so it wants its own ticket and a deliberate test.
+
+### 7.3 Two smaller things from the spec
+
+- **Lines are grouped by `lineId`, as asked.** But the units grid is keyed by SKU — it comes
+  from `users/{uid}/units`, which is `{sku: qty}`. When one SKU appears on several lines at
+  different stages, the card shows the **least advanced** of them, since that is what the
+  customer is still waiting on. One card cannot show two stages; if that turns out to matter,
+  the grid needs to be per line rather than per SKU, which is a bigger change.
+- **A unit on order but not yet owned will not appear at all**, because the grid is driven by
+  `units`. If SalesMaster only adds to `units` once an order completes, customers cannot see
+  the thing they are most curious about — the one still in production. Worth confirming when
+  `units` gains a SKU.

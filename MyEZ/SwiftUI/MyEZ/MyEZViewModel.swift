@@ -2,28 +2,27 @@ import Foundation
 import FirebaseDatabase
 import UIKit
 
-/// Where a unit sits in the purchase pipeline.
+/// Where a unit sits in the purchase pipeline, as SalesMaster records it.
 ///
-/// **These stages are placeholders.** The keys are invented — see `ORDERS-SCHEMA.md` §2.
-/// The real ordered list has not been supplied yet. When it lands, replace the cases and
-/// `label` together; nothing else in the app hard-codes a stage. A stage key that isn't
-/// listed here parses as `nil` and renders as "Status unavailable", never as a wrong bar.
+/// Keys and order come from the backend spec; the fill is step ÷ 5. A key not listed here
+/// parses as `nil` and renders "Status unavailable" rather than a wrong bar.
+///
+/// `complete` means shipped or picked up. SalesMaster does not record delivery, so the app
+/// must not claim a unit was delivered — only that it left.
 enum OrderStage: String, CaseIterable {
-    case orderReceived = "order_received"
-    case inProduction = "in_production"
-    case qualityCheck = "quality_check"
-    case readyToShip = "ready_to_ship"
-    case shipped = "shipped"
-    case delivered = "delivered"
+    case notShipped = "not_shipped"
+    case inProgress = "in_progress"
+    case readyForShipment = "ready_for_shipment"
+    case inTransit = "in_transit"
+    case complete = "complete"
 
     var label: String {
         switch self {
-        case .orderReceived: return "Order Received"
-        case .inProduction: return "In Production"
-        case .qualityCheck: return "Quality Check"
-        case .readyToShip: return "Ready to Ship"
-        case .shipped: return "Shipped"
-        case .delivered: return "Delivered"
+        case .notShipped: return "Not Shipped"
+        case .inProgress: return "In Progress"
+        case .readyForShipment: return "Ready for Shipment"
+        case .inTransit: return "In Transit"
+        case .complete: return "Complete"
         }
     }
 
@@ -34,7 +33,8 @@ enum OrderStage: String, CaseIterable {
         return Double(index + 1) / Double(Self.allCases.count)
     }
 
-    var isDelivered: Bool { self == .delivered }
+    /// The end of the pipeline. Not the same as delivered, which SalesMaster never knows.
+    var isFinished: Bool { self == .complete }
 }
 
 final class MyEZViewModel: ObservableObject {
@@ -75,10 +75,11 @@ final class MyEZViewModel: ObservableObject {
         let stage: OrderStage?
         let etaAt: Date?
 
-        /// "Delivered", "Coming Jan 14", else the stage's own label.
+        /// "Complete", "Coming Jan 14", else the stage's own label. Never "Delivered" —
+        /// SalesMaster records shipment, not receipt.
         var text: String {
             guard let stage = stage else { return "Status unavailable" }
-            if stage.isDelivered { return "Delivered" }
+            if stage.isFinished { return stage.label }
             if let eta = etaAt { return "Coming \(Self.dayFormatter.string(from: eta))" }
             return stage.label
         }
@@ -327,10 +328,10 @@ final class MyEZViewModel: ObservableObject {
             }
             guard let snapshot = snapshot, snapshot.exists(),
                   let raw = snapshot.value as? [String: Any] else {
-                DispatchQueue.main.async {
-                    self.openOrders = []
-                    self.unitStatuses = [:]
-                }
+                // The new node doesn't exist yet. `users/{uid}/orders` already carries
+                // balances nightly, so fall back to it for the payment bars; it has no
+                // lines, so unit stages stay empty until the new node ships.
+                self.loadLegacyOrders()
                 return
             }
 
@@ -390,6 +391,51 @@ final class MyEZViewModel: ObservableObject {
                 self.openOrders = sorted
                 self.unitStatuses = statuses
                 print("✅ Orders loaded: \(sorted.count) unpaid")
+            }
+        }
+    }
+
+    /// `users/{uid}/orders/{orderNo}` = `{createdOn, status, total, paid, balance, updatedAt}`.
+    ///
+    /// The older node the nightly job already writes. Payment bars only — it carries no line
+    /// items, so it can say nothing about stages. Delete this once the backend ships
+    /// `orders/{uid}` and has backfilled it.
+    private func loadLegacyOrders() {
+        dbRef.child("users").child(firebaseUID).child("orders").getData { [weak self] _, snapshot in
+            guard let self = self else { return }
+            guard let snapshot = snapshot, snapshot.exists(),
+                  let raw = snapshot.value as? [String: Any] else {
+                DispatchQueue.main.async {
+                    self.openOrders = []
+                    self.unitStatuses = [:]
+                }
+                return
+            }
+
+            var orders: [(order: OrderDisplayItem, placedAt: Int)] = []
+            for (orderNo, value) in raw {
+                guard let dict = value as? [String: Any] else { continue }
+                let total = Self.doubleFromAny(dict["total"]) ?? 0
+                let paid = Self.doubleFromAny(dict["paid"]) ?? 0
+                let balance = Self.doubleFromAny(dict["balance"]) ?? max(0, total - paid)
+                guard balance > 0.009 else { continue }
+
+                orders.append((OrderDisplayItem(id: orderNo,
+                                                orderNumber: orderNo,
+                                                total: total,
+                                                amountPaid: paid,
+                                                balanceDue: balance,
+                                                currency: "USD",
+                                                etaAt: nil,
+                                                lines: []),
+                               Self.intFromAny(dict["createdOn"] ?? 0) ?? 0))
+            }
+
+            let sorted = orders.sorted { $0.placedAt > $1.placedAt }.map(\.order)
+            DispatchQueue.main.async {
+                self.openOrders = sorted
+                self.unitStatuses = [:]
+                print("✅ Orders loaded from the legacy node: \(sorted.count) unpaid")
             }
         }
     }
