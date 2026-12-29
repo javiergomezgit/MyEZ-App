@@ -48,7 +48,7 @@ struct MyEZView: View {
             if let unit = viewModel.selectedUnit {
                 DownloadUnitSheet(unit: unit,
                                   manualLink: viewModel.manualLink,
-                                  unitLink: viewModel.unitLink)
+                                  linkState: viewModel.unitLinkState)
                     .presentationDetents([.medium])
                     .presentationDragIndicator(.visible)
             }
@@ -697,24 +697,25 @@ struct TopUserRow: View {
 struct DownloadUnitSheet: View {
     let unit: MyEZViewModel.UnitDisplayItem
     let manualLink: String
-    /// `unitsLink/{SKU}` from Firebase, already fetched by the view model before this sheet
-    /// opens. The sheet used to ignore it and call the Railway Odoo API for a Dropbox link
-    /// instead; that service answers `{"error":"Could not retrieve shared link"}` for every
-    /// SKU, so the button never appeared. Firebase is the source now — the app does not talk
-    /// to Dropbox.
-    let unitLink: String
+    /// Resolved by the view model: a Dropbox folder link from the links API, the product
+    /// image when that call fails, or nothing at all. The sheet opens on `.loading` and
+    /// updates in place, so a slow service shows a spinner instead of a dead button.
+    let linkState: MyEZViewModel.UnitLinkState
 
     @State private var showingLinkAlert: Bool = false
     @State private var showingManualPDF: Bool = false
 
-    /// The files link when there is one, otherwise the product image. Both are pre-populated
-    /// in Firebase; only the label changes, so the sheet never offers a dead button.
     private var resolvedLink: String {
-        if !unitLink.isEmpty { return unitLink }
-        return unit.imageURL?.absoluteString ?? ""
+        switch linkState {
+        case .files(let link), .imageOnly(let link): return link
+        case .loading, .unavailable: return ""
+        }
     }
 
-    private var isFilesLink: Bool { !unitLink.isEmpty }
+    private var isFilesLink: Bool {
+        if case .files = linkState { return true }
+        return false
+    }
 
     var body: some View {
         ZStack {
@@ -744,7 +745,22 @@ struct DownloadUnitSheet: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(AppColors.textPrimary)
 
-                if !resolvedLink.isEmpty {
+                switch linkState {
+                case .loading:
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .tint(.white)
+                        Text("Finding your files…")
+                            .font(.system(size: 16, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .background(AppColors.buttonBlueStart.opacity(0.55))
+                    .foregroundColor(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .highContrastEdge(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                case .files, .imageOnly:
                     Button(isFilesLink ? "Download Files" : "Download Image") {
                         showingLinkAlert = true
                     }
@@ -754,7 +770,8 @@ struct DownloadUnitSheet: View {
                     .foregroundColor(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .highContrastEdge(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                } else {
+
+                case .unavailable:
                     Button("Contact Us") {
                         guard let topVC = UIApplication.shared.topMostViewController() else { return }
                         EmailSender.shared.presentEmailSender(

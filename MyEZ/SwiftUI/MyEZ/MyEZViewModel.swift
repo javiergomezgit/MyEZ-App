@@ -135,7 +135,7 @@ final class MyEZViewModel: ObservableObject {
     @Published var isLoadingLeaderboard: Bool = true
     @Published var ownedWeight: Int = 0
     @Published var manualLink: String = ""
-    @Published var unitLink: String = ""
+    @Published var unitLinkState: UnitLinkState = .loading
     @Published var selectedUnit: UnitDisplayItem?
     @Published var showingDownload = false
     /// Orders with a balance outstanding, newest first.
@@ -149,6 +149,22 @@ final class MyEZViewModel: ObservableObject {
 
     private var firebaseUID: String {
         UserDefaults.standard.string(forKey: "firebaseUID") ?? ""
+    }
+
+    /// What the download sheet can offer for the selected unit.
+    ///
+    /// The sheet used to infer this from an empty-vs-non-empty string, which cannot express
+    /// "still asking" — so a slow answer looked exactly like no answer, and the button sat
+    /// on "Generating download link…" forever.
+    enum UnitLinkState: Equatable {
+        /// Waiting on the links API.
+        case loading
+        /// A Dropbox folder link: every image for the SKU, zipped by `dl=1`.
+        case files(String)
+        /// No folder link, but the single product image can still be opened.
+        case imageOnly(String)
+        /// Nothing to offer — the sheet falls back to Contact Us.
+        case unavailable
     }
 
     func load() {
@@ -169,6 +185,11 @@ final class MyEZViewModel: ObservableObject {
 
     func select(unit: UnitDisplayItem) {
         selectedUnit = unit
+        manualLink = ""
+        unitLinkState = .loading
+        // Present now and resolve behind the sheet. Waiting on the network before showing
+        // anything is what made a slow link look like a broken tap.
+        showingDownload = true
         fetchLinks(for: unit)
     }
 
@@ -311,16 +332,75 @@ final class MyEZViewModel: ObservableObject {
     }
 
     private func fetchLinks(for unit: UnitDisplayItem) {
-        manualLink = ""
-        unitLink = ""
         dbRef.child("general_urls").getData { [weak self] _, snapshot in
             self?.manualLink = (snapshot?.value as? NSDictionary)?["manual_url"] as? String ?? ""
         }
-        dbRef.child("unitsLink").getData { [weak self] _, snapshot in
-            guard let self = self else { return }
-            self.unitLink = (snapshot?.value as? NSDictionary)?[unit.sku] as? String ?? ""
-            DispatchQueue.main.async { self.showingDownload = true }
+
+        // `unitsLink/{SKU}` is a cache, not the source. It is empty today, so the API answers
+        // nearly every tap; reading it first costs one round trip on an already-open socket
+        // and means the app needs no change if the backend starts writing links there.
+        dbRef.child("unitsLink").child(unit.sku)
+            .observeSingleEvent(of: .value, with: { [weak self] snapshot in
+                guard let self = self else { return }
+                if let cached = snapshot.value as? String, !cached.isEmpty {
+                    self.finish(unit: unit, folderLink: cached)
+                } else {
+                    self.fetchFolderLink(for: unit)
+                }
+            }, withCancel: { [weak self] _ in
+                self?.fetchFolderLink(for: unit)
+            })
+    }
+
+    /// Asks the links API for the SKU's Dropbox folder link.
+    ///
+    /// Owned by the view model, not the sheet: the sheet ran this in a `.task` with no
+    /// timeout, so a cold start on the service hung the UI with no way out.
+    private func fetchFolderLink(for unit: UnitDisplayItem) {
+        let encoded = unit.sku.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)
+            ?? unit.sku
+        guard let url = URL(string: PrivateKeys.baseURLDropbox + encoded) else {
+            finish(unit: unit, folderLink: nil)
+            return
         }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+
+        URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
+            guard let self = self else { return }
+            if let error = error {
+                print("⚠️ Unit link unavailable for \(unit.sku): \(error.localizedDescription)")
+                self.finish(unit: unit, folderLink: nil)
+                return
+            }
+            let payload = data.flatMap { try? JSONDecoder().decode(UnitLinkResponse.self, from: $0) }
+            if let message = payload?.error {
+                print("⚠️ Unit link unavailable for \(unit.sku): \(message)")
+            }
+            self.finish(unit: unit, folderLink: payload?.url)
+        }.resume()
+    }
+
+    /// Falls back to the product image when there is no folder link, so the sheet always
+    /// offers something that works rather than a dead button.
+    private func finish(unit: UnitDisplayItem, folderLink: String?) {
+        DispatchQueue.main.async {
+            if let folderLink = folderLink, !folderLink.isEmpty {
+                self.unitLinkState = .files(folderLink)
+                print("✅ Folder link for \(unit.sku)")
+            } else if let image = unit.imageURL?.absoluteString, !image.isEmpty {
+                self.unitLinkState = .imageOnly(image)
+            } else {
+                self.unitLinkState = .unavailable
+            }
+        }
+    }
+
+    /// `{"url": …, "sku": …}` on success, `{"error": …, "sku": …}` otherwise.
+    private struct UnitLinkResponse: Decodable {
+        let url: String?
+        let error: String?
     }
 
     /// Reads `users/{uid}/orders`, which the nightly SalesMaster job writes:
